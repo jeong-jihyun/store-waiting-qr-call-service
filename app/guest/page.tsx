@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { CALLING, FINISHED, STATUS_LABEL, estimateWait, isValidPhone } from "@/lib/queue.ts";
+import { CALLING, FINISHED, estimateWait, isValidPhone } from "@/lib/queue.ts";
 import { addWaiting, getMyTicket, guestCancel, guestDefer, setMyTicket, useDemo, useNow } from "@/lib/demoStore.ts";
-import { Icon, Loading, Logo, Sheet, StatusChip, hm, mins, toast } from "@/components/ui.tsx";
+import { Icon, Loading, Logo, Sheet, StatusChip, hm, toast } from "@/components/ui.tsx";
 
 export default function GuestPage() {
   const s = useDemo();
@@ -179,7 +179,7 @@ function Ticket({ id, onDone }: { id: string; onDone: () => void }) {
         </button>
       )}
       <p className="sub small" style={{ textAlign: "center" }}>
-        이 화면을 켜 두면 상태가 바로 바뀌어요 · {STATUS_LABEL[w.status]} {mins(w.events.at(-1)!.at, now)}분 전 변경
+        이 화면을 켜 두면 상태가 바로 바뀌어요 · 마지막 변경 {hm(w.events.at(-1)!.at)}
       </p>
       <Sheet open={ask === "defer"} onClose={() => setAsk(null)} title="순서를 미룰까요?">
         <p className="sub">
