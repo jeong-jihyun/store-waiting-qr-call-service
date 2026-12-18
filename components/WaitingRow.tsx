@@ -97,7 +97,7 @@ export function WaitingRow({ w, settings, now, ahead }: { w: Waiting; settings: 
   const meta = calling
     ? `호출 ${mins(w.calledAt!, now)}분 지남${over ? " · 직원 확인 필요" : ""}`
     : QUEUED.includes(w.status)
-      ? `${mins(w.createdAt, now)}분째 기다림${ahead !== undefined ? ` · 앞 ${ahead}팀` : ""}`
+      ? `${mins(w.createdAt, now)}분째 기다림${ahead !== undefined ? (ahead === 0 ? " · 다음 순서" : ` · 앞 ${ahead}팀`) : ""}`
       : `${hm(w.endedAt)} ${STATUS_LABEL[w.status]}`;
   return (
     <div className="row">

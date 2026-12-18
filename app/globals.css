@@ -111,6 +111,7 @@ h1, h2, h3, p { margin: 0; }
   box-shadow: var(--shadow); padding: 18px;
 }
 .card + .card { margin-top: var(--gap); }
+.stack > .card + .card, .grid-2 > .card + .card { margin-top: 0; }
 .card-title { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .card-title h2 { font-size: 16px; font-weight: 700; flex: 1; }
 .stack { display: flex; flex-direction: column; gap: var(--gap); }
