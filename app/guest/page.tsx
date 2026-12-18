@@ -209,7 +209,7 @@ function Ticket({ s, id, onDone }: { s: StoreView; id: string; onDone: () => voi
         )}
         {!finished && !calling && (
           <p className="sub small" style={{ marginTop: 10 }}>
-            {hm(now)} 기준 · {est.basis} 바탕 추정값이며 입장 시간을 보장하지 않아요.
+            {hm(now)} 기준 · 최근 입장 속도로 계산한 추정값이며 입장 시간을 보장하지 않아요.
           </p>
         )}
         {finished && (
