@@ -8,8 +8,10 @@ import { RecordsPanel } from "@/components/admin/RecordsPanel.tsx";
 import { StoresPanel } from "@/components/admin/StoresPanel.tsx";
 import { PeoplePanel } from "@/components/admin/PeoplePanel.tsx";
 import { IncidentPanel } from "@/components/admin/IncidentPanel.tsx";
+import { DashboardPanel } from "@/components/admin/DashboardPanel.tsx";
 
 const TABS = [
+  { key: "dash", label: "대시보드" },
   { key: "biz", label: "영업" },
   { key: "records", label: "오늘 기록" },
   { key: "stores", label: "매장" },
@@ -21,7 +23,7 @@ type Tab = (typeof TABS)[number]["key"];
 export default function AdminPage() {
   const s = useDemo();
   const now = useNow(30000);
-  const [tab, setTab] = useState<Tab>("biz");
+  const [tab, setTab] = useState<Tab>("dash");
   if (!s) return null;
   const issues =
     s.all.errors.filter((e) => e.storeId === s.storeId && !e.resolved).length +
@@ -49,6 +51,7 @@ export default function AdminPage() {
           </button>
         ))}
       </nav>
+      {tab === "dash" && <DashboardPanel />}
       {tab === "biz" && (
         <div className="stack" key={s.storeId}>
           <AcceptPanel />
