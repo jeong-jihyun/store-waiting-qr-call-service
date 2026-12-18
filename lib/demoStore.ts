@@ -16,6 +16,11 @@ import {
   CALLING,
   QUEUED,
   FINISHED,
+  RejoinAt,
+  markOrderNotices,
+  moveTo,
+  rejoin,
+  undoFinish,
 } from "./queue.ts";
 
 const KEY = "nextcall-demo-v2";
@@ -275,6 +280,25 @@ export function enterByScan(id: string, source: string) {
     if (QUEUED.includes(x.status)) x = transition(x, "CALLED", "STAFF", now, "스캔 입장");
     return transition(x, "ENTERED", "STAFF", now, `대기표 스캔(${source})`);
   });
+}
+
+/** 대기순 바로잡기: 한 매장 대기만 바꾸고, 앞 팀 수가 늘어난 손님에게 표시 */
+function adjustStore(id: string, fn: (mine: Waiting[], now: number) => Waiting[]) {
+  update((s, now) => {
+    const w = s.waitings.find((x) => x.id === id)!;
+    const mine = s.waitings.filter((x) => x.storeId === w.storeId);
+    const next = markOrderNotices(mine, fn(mine, now), now, id);
+    return { ...s, waitings: s.waitings.filter((x) => x.storeId !== w.storeId).concat(next) };
+  });
+}
+export function undoWaiting(id: string, reason: string) {
+  adjustStore(id, (mine, now) => mine.map((x) => (x.id === id ? undoFinish(x, now, reason) : x)));
+}
+export function rejoinWaiting(id: string, at: RejoinAt, reason: string) {
+  adjustStore(id, (mine, now) => rejoin(mine, id, at, now, reason));
+}
+export function moveWaiting(id: string, index: number, reason: string) {
+  adjustStore(id, (mine, now) => moveTo(mine, id, index, now, reason));
 }
 
 export interface NewWaitingInput {

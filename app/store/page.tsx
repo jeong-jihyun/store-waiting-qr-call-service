@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { CALLING, FINISHED, STATUS_LABEL, Waiting, aheadCount, isValidPhone, parseTicket, queueOrder } from "@/lib/queue.ts";
-import { addWaiting, callWaiting, enterByScan, findByTicket, heartbeat, logError, useDemo, useNow } from "@/lib/demoStore.ts";
+import { addWaiting, callWaiting, enterByScan, rejoinWaiting, findByTicket, heartbeat, logError, useDemo, useNow } from "@/lib/demoStore.ts";
 import { SOURCE_LABEL, ScanSource, useScanner } from "@/lib/scanner.ts";
 import { CameraScanner } from "@/components/CameraScanner.tsx";
 import { Icon, Loading, ScreenHead, Sheet, hm, mins, toast } from "@/components/ui.tsx";
@@ -71,6 +71,9 @@ export default function StorePage() {
   const order = queueOrder(s.waitings);
   const calling = s.waitings.filter((w) => CALLING.includes(w.status)).sort((a, b) => (a.calledAt ?? 0) - (b.calledAt ?? 0));
   const next = order[0];
+  // 최근 처리 6건 + 오늘 미응답 손님(늦게 오면 다시 넣기)
+  const done = s.waitings.filter((w) => FINISHED.includes(w.status) && w.endedAt).sort((a, b) => b.endedAt! - a.endedAt!);
+  const recent = [...new Set([...done.slice(0, 6), ...done.filter((w) => w.status === "NO_SHOW")])];
 
   return (
     <main className="page">
@@ -157,6 +160,21 @@ export default function StorePage() {
           {next ? `다음 손님 호출 · ${next.number}번 ${next.party}명` : "기다리는 손님이 없어요"}
         </button>
 
+        <section className="card" style={{ order: 9 }}>
+          <div className="card-title">
+            <h2>최근 처리</h2>
+            <span className="sub small">눌러서 되돌리기 · 미응답 다시 넣기</span>
+          </div>
+          {recent.length ? (
+            <div className="list">
+              {recent.map((w) => (
+                <WaitingRow key={w.id} w={w} settings={s.settings} now={now} compact />
+              ))}
+            </div>
+          ) : (
+            <p className="sub">아직 처리한 손님이 없어요.</p>
+          )}
+        </section>
         <section className="card">
           <div className="card-title">
             <h2>기다리는 손님</h2>
@@ -195,6 +213,22 @@ export default function StorePage() {
         )}
         <div className="btns">
           <button className="btn" onClick={() => setResult(null)}>{result?.kind === "confirm" ? "취소" : "확인"}</button>
+          {result?.kind === "error" && result.w?.status === "NO_SHOW" && (
+            <button
+              className="btn primary"
+              onClick={() => {
+                try {
+                  rejoinWaiting(result.w!.id, "NEXT", "늦게 도착(대기표 스캔)");
+                  toast(`${result.w!.number}번을 다음 순서로 다시 넣었어요`);
+                } catch (e) {
+                  toast((e as Error).message);
+                }
+                setResult(null);
+              }}
+            >
+              다음 순서로 다시 넣기
+            </button>
+          )}
           {result?.kind === "confirm" && (
             <button
               className="btn primary"

@@ -335,3 +335,7 @@ h1, h2, h3, p { margin: 0; }
 .board-now .warn { background: var(--red-bg); }
 .board-now .warn b, .board-now .warn em { color: var(--red); }
 .rank { width: 28px; height: 28px; border-radius: 8px; background: var(--green-bg); color: var(--brand); font-weight: 800; font-size: 13px; display: grid; place-items: center; flex: none; }
+.fix-tools { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); display: grid; gap: 8px; }
+.fix-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.move-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+@media (max-width: 420px) { .move-grid { grid-template-columns: 1fr 1fr; } }

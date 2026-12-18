@@ -3,6 +3,7 @@ import { useState } from "react";
 import { CALLING, QUEUED, STATUS_LABEL, StoreSettings, Waiting } from "@/lib/queue.ts";
 import { callWaiting, changeStatus } from "@/lib/demoStore.ts";
 import { Icon, Sheet, StatusChip, hm, mins, toast } from "./ui.tsx";
+import { FixTools } from "./FixTools.tsx";
 
 function run(fn: () => void, ok: string) {
   try {
@@ -150,6 +151,7 @@ export function WaitingRow({ w, settings, now, ahead, compact }: { w: Waiting; s
             </li>
           ))}
         </ul>
+        <FixTools w={w} now={now} />
         {compact && (
           <div style={{ marginTop: 16 }} className="sheet-actions">
             <WaitingActions w={w} settings={settings} now={now} />

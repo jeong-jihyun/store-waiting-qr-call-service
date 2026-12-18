@@ -145,6 +145,12 @@ function Ticket({ s, id, onDone }: { s: StoreView; id: string; onDone: () => voi
           지금 입장할 차례예요! {s.settings.responseMinutes}분 안에 매장 입구로 와 주세요. (호출 {hm(w.calledAt)})
         </p>
       )}
+      {w.orderNotice && !calling && !finished && now - w.orderNotice.at < 30 * 60000 && (
+        <p className="notice info">
+          <Icon name="info" />
+          매장 사정으로 순서가 조정됐어요(내 앞 {w.orderNotice.before}팀 → {w.orderNotice.after}팀). 불편을 드려 죄송해요.
+        </p>
+      )}
       {w.status === "NOTIFIED" && (
         <p className="notice"><Icon name="info" />곧 차례예요. 매장 근처에서 기다려 주세요.</p>
       )}

@@ -80,6 +80,8 @@ export interface Waiting {
   deferCount: number;
   notifyConsent: boolean;
   events: WaitingEvent[];
+  /** 직원 조정으로 내 앞 팀 수가 늘었을 때 손님 화면에 알리는 표시 */
+  orderNotice?: { at: number; before: number; after: number };
 }
 
 export type AcceptMode = "OPEN" | "PAUSED" | "CLOSED";
@@ -257,4 +259,84 @@ export function parseTicket(raw: string): string | null {
   const v = raw.trim();
   const m = v.match(/[?&]t=([A-Za-z0-9]{6,32})/) || v.match(/^NC:([A-Za-z0-9]{6,32})$/i) || v.match(/^([A-Za-z0-9]{6,32})$/);
   return m ? m[1].toUpperCase() : null;
+}
+
+// ---------- 대기순 바로잡기 ----------
+export const UNDO_MINUTES = 10;
+
+/** 잘못 누른 입장·취소·미응답을 10분 안에 직전 상태로 되돌린다(순서 값은 그대로라 원래 자리로 돌아감) */
+export function undoFinish(w: Waiting, now: number, reason: string): Waiting {
+  if (!FINISHED.includes(w.status) || !w.endedAt) throw new TransitionError("끝난 대기만 되돌릴 수 있어요.");
+  if (now - w.endedAt > UNDO_MINUTES * 60000) throw new TransitionError(`처리 후 ${UNDO_MINUTES}분이 지나 되돌릴 수 없어요.`);
+  const last = w.events[w.events.length - 1];
+  const prev = last?.from;
+  if (!prev || FINISHED.includes(prev)) throw new TransitionError("되돌릴 이전 상태가 없어요.");
+  return {
+    ...w,
+    status: prev,
+    endedAt: undefined,
+    events: [...w.events, { from: w.status, to: prev, at: now, by: "STAFF", reason: `되돌리기 · ${reason}` }],
+  };
+}
+
+export type RejoinAt = "FIRST" | "NEXT" | "LAST";
+export const REJOIN_LABEL: Record<RejoinAt, string> = { FIRST: "맨 앞", NEXT: "다음 순서(1팀 뒤)", LAST: "맨 뒤" };
+
+/** 대기열 안의 원하는 위치(0=맨 앞)에 들어갈 순서 값 */
+export function sortKeyAt(order: Waiting[], index: number, selfId?: string) {
+  const list = order.filter((x) => x.id !== selfId);
+  const i = Math.max(0, Math.min(index, list.length));
+  const before = list[i - 1];
+  const after = list[i];
+  if (!before && !after) return 1000;
+  if (!before) return after.sortKey - 1000;
+  if (!after) return before.sortKey + 1000;
+  return (before.sortKey + after.sortKey) / 2;
+}
+
+/** 미응답 손님 다시 넣기: 같은 번호로 대기 상태로 되돌리고 고른 위치에 넣는다 */
+export function rejoin(list: Waiting[], id: string, at: RejoinAt, now: number, reason: string): Waiting[] {
+  const w = list.find((x) => x.id === id);
+  if (!w || w.status !== "NO_SHOW") throw new TransitionError("미응답 처리된 손님만 다시 넣을 수 있어요.");
+  const order = queueOrder(list);
+  const index = at === "FIRST" ? 0 : at === "NEXT" ? 1 : order.length;
+  const moved: Waiting = {
+    ...w,
+    status: "WAITING",
+    endedAt: undefined,
+    calledAt: undefined,
+    sortKey: sortKeyAt(order, index),
+    events: [...w.events, { from: "NO_SHOW", to: "WAITING", at: now, by: "STAFF", reason: `다시 넣기(${REJOIN_LABEL[at]}) · ${reason}` }],
+  };
+  return list.map((x) => (x.id === id ? moved : x));
+}
+
+/** 직원이 순서 옮기기: index = 옮길 위치(0=맨 앞). 사유를 이력에 남긴다 */
+export function moveTo(list: Waiting[], id: string, index: number, now: number, reason: string): Waiting[] {
+  const order = queueOrder(list);
+  const from = order.findIndex((x) => x.id === id);
+  if (from < 0) throw new TransitionError("호출 전 대기만 순서를 옮길 수 있어요.");
+  if (!reason.trim()) throw new TransitionError("옮기는 사유를 골라 주세요.");
+  const to = Math.max(0, Math.min(index, order.length - 1));
+  if (to === from) return list;
+  const w = order[from];
+  const moved: Waiting = {
+    ...w,
+    sortKey: sortKeyAt(order, to, id),
+    events: [...w.events, { from: w.status, to: w.status, at: now, by: "STAFF", reason: `순서 옮김 ${from + 1}→${to + 1}번째 · ${reason}` }],
+  };
+  return list.map((x) => (x.id === id ? moved : x));
+}
+
+/** 조정 전후를 비교해 앞 팀 수가 늘어난 손님에게 표시를 단다 */
+export function markOrderNotices(before: Waiting[], after: Waiting[], now: number, actorId?: string): Waiting[] {
+  const pos = (l: Waiting[]) => new Map(queueOrder(l).map((w, i) => [w.id, i]));
+  const b = pos(before);
+  const a = pos(after);
+  return after.map((w) => {
+    const pb = b.get(w.id);
+    const pa = a.get(w.id);
+    if (w.id === actorId || pb === undefined || pa === undefined || pa <= pb) return w;
+    return { ...w, orderNotice: { at: now, before: pb, after: pa } };
+  });
 }
