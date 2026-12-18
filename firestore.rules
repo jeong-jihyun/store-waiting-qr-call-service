@@ -1,0 +1,48 @@
+rules_version = '2';
+// 곧차례 보안 규칙 — 대기 변경은 모두 서버(관리자 권한) 트랜잭션으로만 한다.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function storeDoc(s) { return get(/databases/$(database)/documents/stores/$(s)).data; }
+    function isMember(s) { return signedIn() && storeDoc(s).members[request.auth.uid] in ['MANAGER', 'STAFF']; }
+
+    match /stores/{s} {
+      // 목록 조회는 where('members.<uid>', 'in', ['MANAGER','STAFF']) 로만 가능
+      allow get, list: if signedIn() && resource.data.members[request.auth.uid] in ['MANAGER', 'STAFF'];
+      allow write: if false;
+
+      // 손님·TV 공개 상황판(개인정보 없음)
+      match /public/{doc} {
+        allow read: if true;
+        allow write: if false;
+      }
+      // 대기표: 토큰(문서 ID)을 아는 손님은 자기 것 하나만 읽기, 직원은 목록 읽기
+      match /waitings/{w} {
+        allow get: if true;
+        allow list: if isMember(s);
+        allow write: if false;
+      }
+      match /staff/{x} {
+        allow read: if isMember(s);
+        allow write: if false;
+      }
+      // 기기 신호·오류 기록은 매장 직원 화면이 직접 남김
+      match /devices/{d} {
+        allow read, delete: if isMember(s);
+        allow create, update: if isMember(s)
+          && request.resource.data.keys().hasOnly(['kind', 'name', 'detail', 'lastSeen'])
+          && request.resource.data.lastSeen is number;
+      }
+      match /errors/{e} {
+        allow read: if isMember(s);
+        allow create: if isMember(s)
+          && request.resource.data.keys().hasOnly(['kind', 'message', 'at', 'resolved'])
+          && request.resource.data.message is string && request.resource.data.message.size() < 300;
+        allow update: if isMember(s) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resolved']);
+      }
+    }
+    match /invites/{code} {
+      allow read, write: if false;
+    }
+  }
+}
