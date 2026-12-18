@@ -13,7 +13,7 @@ const NUMS: { key: NumKey; label: string; unit: string; min: number; max: number
   { key: "deferSteps", label: "미루기 이동", unit: "팀", min: 1, max: 5, help: "한 번 미룰 때 뒤로 이동하는 팀 수예요." },
 ];
 
-export default function SettingsPage() {
+export function RulesPanel() {
   const s = useDemo();
   const [form, setForm] = useState<StoreSettings | null>(null);
   const [reset, setReset] = useState(false);
@@ -33,12 +33,6 @@ export default function SettingsPage() {
 
   return (
     <>
-      <div className="topbar">
-        <h1>설정</h1>
-        <button className="btn primary sm" onClick={save}>
-          저장
-        </button>
-      </div>
       <div className="grid-2">
         <section className="card stack">
           <div className="card-title" style={{ marginBottom: 0 }}>
@@ -73,6 +67,9 @@ export default function SettingsPage() {
               <span className="sub small">{n.help}</span>
             </div>
           ))}
+          <button className="btn primary block" onClick={save}>
+            설정 저장
+          </button>
         </section>
         <section className="card">
           <div className="card-title">

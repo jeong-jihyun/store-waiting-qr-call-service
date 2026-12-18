@@ -13,7 +13,8 @@ function run(fn: () => void, ok: string) {
   }
 }
 
-export function WaitingActions({ w, settings, now, compact }: { w: Waiting; settings: StoreSettings; now: number; compact?: boolean }) {
+export function WaitingActions({ w, settings, now, compact, big }: { w: Waiting; settings: StoreSettings; now: number; compact?: boolean; big?: boolean }) {
+  const sz = big ? "btn" : "btn sm";
   const [confirm, setConfirm] = useState<null | "NO_SHOW" | "CANCEL">(null);
   const elapsed = w.calledAt ? mins(w.calledAt, now) : 0;
   return (
@@ -22,26 +23,26 @@ export function WaitingActions({ w, settings, now, compact }: { w: Waiting; sett
         {QUEUED.includes(w.status) && (
           <>
             {!compact && (
-              <button className="btn sm danger" onClick={() => setConfirm("CANCEL")}>
+              <button className={`${sz} danger`} onClick={() => setConfirm("CANCEL")}>
                 취소
               </button>
             )}
-            <button className="btn sm primary" onClick={() => run(() => callWaiting(w.id), `${w.number}번을 호출했어요`)}>
+            <button className={`${sz} primary`} onClick={() => run(() => callWaiting(w.id), `${w.number}번을 호출했어요`)}>
               호출
             </button>
           </>
         )}
         {CALLING.includes(w.status) && (
           <>
-            <button className="btn sm" onClick={() => setConfirm("NO_SHOW")}>
+            <button className={sz} onClick={() => setConfirm("NO_SHOW")}>
               미응답
             </button>
             {w.status === "CALLED" && !compact && (
-              <button className="btn sm" onClick={() => run(() => changeStatus(w.id, "RECALLED", "직원 재호출"), `${w.number}번을 다시 호출했어요`)}>
+              <button className={sz} onClick={() => run(() => changeStatus(w.id, "RECALLED", "직원 재호출"), `${w.number}번을 다시 호출했어요`)}>
                 재호출
               </button>
             )}
-            <button className="btn sm primary" onClick={() => run(() => changeStatus(w.id, "ENTERED"), `${w.number}번 입장 완료`)}>
+            <button className={`${sz} primary`} onClick={() => run(() => changeStatus(w.id, "ENTERED"), `${w.number}번 입장 완료`)}>
               입장
             </button>
           </>
@@ -90,7 +91,7 @@ export function WaitingActions({ w, settings, now, compact }: { w: Waiting; sett
   );
 }
 
-export function WaitingRow({ w, settings, now, ahead }: { w: Waiting; settings: StoreSettings; now: number; ahead?: number }) {
+export function WaitingRow({ w, settings, now, ahead, compact }: { w: Waiting; settings: StoreSettings; now: number; ahead?: number; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const calling = CALLING.includes(w.status);
   const over = calling && w.calledAt && mins(w.calledAt, now) >= settings.responseMinutes;
@@ -111,7 +112,7 @@ export function WaitingRow({ w, settings, now, ahead }: { w: Waiting; settings: 
           {w.note ? ` · ${w.note}` : ""}
         </div>
       </div>
-      <WaitingActions w={w} settings={settings} now={now} />
+      {compact ? <span className="sub small" aria-hidden>처리 ›</span> : <WaitingActions w={w} settings={settings} now={now} />}
       <Sheet open={open} onClose={() => setOpen(false)} title={`${w.number}번 · ${w.party}명`}>
         <dl className="kv">
           <dt>상태</dt>
@@ -149,6 +150,11 @@ export function WaitingRow({ w, settings, now, ahead }: { w: Waiting; settings: 
             </li>
           ))}
         </ul>
+        {compact && (
+          <div style={{ marginTop: 16 }} className="sheet-actions">
+            <WaitingActions w={w} settings={settings} now={now} />
+          </div>
+        )}
         <div className="btns">
           <button className="btn" onClick={() => setOpen(false)}>
             <Icon name="close" />

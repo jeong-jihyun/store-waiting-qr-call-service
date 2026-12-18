@@ -10,15 +10,12 @@ const MODES: { key: AcceptMode; label: string; desc: string }[] = [
   { key: "CLOSED", label: "오늘 마감", desc: "오늘 신규 접수를 받지 않아요. 남은 대기는 직원이 처리해요." },
 ];
 
-export default function QrPage() {
+export function AcceptPanel() {
   const s = useDemo();
   if (!s) return <Loading />;
   const queued = s.waitings.filter((w) => QUEUED.includes(w.status)).length;
   return (
     <>
-      <div className="topbar">
-        <h1>QR·안내</h1>
-      </div>
       <div className="grid-2">
         <section className="card">
           <div className="card-title">
@@ -67,32 +64,6 @@ export default function QrPage() {
               </label>
             ))}
           </div>
-        </section>
-        <section className="card">
-          <div className="card-title">
-            <h2>손님 안내 문구</h2>
-          </div>
-          <dl className="kv">
-            <dt>접수 시간</dt>
-            <dd className="num">
-              {s.settings.openTime}~{s.settings.closeTime}
-            </dd>
-            <dt>곧 차례</dt>
-            <dd>앞 {s.settings.notifyAhead}팀 남으면 알림</dd>
-            <dt>호출 후</dt>
-            <dd>{s.settings.responseMinutes}분 안에 와 주세요</dd>
-            <dt>미루기</dt>
-            <dd>
-              {s.settings.deferLimit}회 · 뒤로 {s.settings.deferSteps}팀
-            </dd>
-          </dl>
-          <p className="notice info small" style={{ marginTop: 14 }}>
-            <Icon name="info" />
-            호출 후 시간이 지나도 자동으로 미응답 처리하지 않아요. 직원이 확인한 뒤 확정해요.
-          </p>
-          <Link href="/settings" className="btn block" style={{ marginTop: 12 }}>
-            대기 규칙 바꾸기
-          </Link>
         </section>
       </div>
     </>

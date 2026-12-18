@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
 import { STATUS_LABEL, STATUS_TONE, Status } from "@/lib/queue.ts";
 
@@ -66,52 +65,18 @@ export function StatusChip({ status }: { status: Status }) {
   return <span className={`chip ${STATUS_TONE[status]}`}>{STATUS_LABEL[status]}</span>;
 }
 
-const NAV = [
-  { href: "/", label: "홈", icon: "home" },
-  { href: "/queue", label: "대기", icon: "queue" },
-  { href: "/qr", label: "QR·안내", icon: "qr", center: true },
-  { href: "/records", label: "기록", icon: "records" },
-  { href: "/settings", label: "설정", icon: "settings" },
-];
-
-export function StaffShell({ children }: { children: ReactNode }) {
-  const path = usePathname();
-  const on = (h: string) => (h === "/" ? path === "/" : path.startsWith(h));
+export function ScreenHead({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) {
   return (
-    <div className="shell">
-      <nav className="side" aria-label="직원 메뉴">
-        <div className="brand">
-          <Logo />
-          <b>곧차례</b>
-        </div>
-        {NAV.map((n) => (
-          <Link key={n.href} href={n.href} className={on(n.href) ? "on" : ""}>
-            <Icon name={n.icon} />
-            {n.label}
-          </Link>
-        ))}
-        <Link href="/guest" target="_blank">
-          <Icon name="phone" />
-          손님 화면 열기
-        </Link>
-        <p className="foot">1단계 체험판 · 데이터는 이 브라우저에만 저장돼요</p>
-      </nav>
-      <main className="main">{children}</main>
-      <nav className="tabbar" aria-label="직원 메뉴">
-        {NAV.map((n) => (
-          <Link key={n.href} href={n.href} className={`tab ${n.center ? "center" : ""} ${on(n.href) ? "on" : ""}`}>
-            {n.center ? (
-              <span className="bubble">
-                <Icon name={n.icon} />
-              </span>
-            ) : (
-              <Icon name={n.icon} />
-            )}
-            {n.label}
-          </Link>
-        ))}
-      </nav>
-    </div>
+    <header className="topbar">
+      <Link href="/" aria-label="처음 화면">
+        <Logo />
+      </Link>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <h1 className="ellipsis">{title}</h1>
+        {sub && <p className="sub small ellipsis">{sub}</p>}
+      </div>
+      {right}
+    </header>
   );
 }
 

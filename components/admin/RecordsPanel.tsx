@@ -1,10 +1,12 @@
 "use client";
+import { useState } from "react";
 import { STATUS_LABEL, hourly, summarize } from "@/lib/queue.ts";
 import { useDemo, useNow } from "@/lib/demoStore.ts";
 import { Icon, Loading, StatusChip, hm, toast } from "@/components/ui.tsx";
 
-export default function RecordsPage() {
+export function RecordsPanel() {
   const s = useDemo();
+  const [all, setAll] = useState(false);
   useNow(30000);
   if (!s) return <Loading />;
   const sum = summarize(s.waitings);
@@ -28,13 +30,6 @@ export default function RecordsPage() {
 
   return (
     <>
-      <div className="topbar">
-        <h1>오늘 기록</h1>
-        <button className="btn sm" onClick={exportCsv}>
-          <Icon name="download" />
-          CSV
-        </button>
-      </div>
       <div className="grid-2">
         <div className="stack">
           <section className="card">
@@ -89,7 +84,7 @@ export default function RecordsPage() {
                 <tr><th>번호</th><th>상태</th><th className="r">접수</th><th className="r">종료</th></tr>
               </thead>
               <tbody>
-                {list.map((w) => (
+                {(all ? list : list.slice(0, 10)).map((w) => (
                   <tr key={w.id}>
                     <td>{w.number}번 · {w.party}명</td>
                     <td><StatusChip status={w.status} /></td>
@@ -100,6 +95,11 @@ export default function RecordsPage() {
               </tbody>
             </table>
           </div>
+          {list.length > 10 && (
+            <button className="btn ghost block" onClick={() => setAll(!all)}>
+              {all ? "접기" : `전체 ${list.length}건 보기`}
+            </button>
+          )}
         </section>
       </div>
     </>
