@@ -52,6 +52,25 @@ export function RulesPanel() {
               <input id="ct" type="time" className="input" value={form.closeTime} onChange={(e) => setForm({ ...form, closeTime: e.target.value })} />
             </div>
           </div>
+          <div className="field">
+            <label>정기 휴무</label>
+            <div className="days">
+              {["일", "월", "화", "수", "목", "금", "토"].map((d, i) => (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={form.closedDays.includes(i)}
+                  className={form.closedDays.includes(i) ? "on" : ""}
+                  onClick={() =>
+                    setForm({ ...form, closedDays: form.closedDays.includes(i) ? form.closedDays.filter((x) => x !== i) : [...form.closedDays, i].sort() })
+                  }
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
+            <span className="sub small">휴무일에는 손님 QR 접수를 받지 않아요.</span>
+          </div>
         </section>
         <section className="card stack">
           <div className="card-title" style={{ marginBottom: 0 }}>

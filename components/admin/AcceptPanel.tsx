@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { AcceptMode, QUEUED } from "@/lib/queue.ts";
 import { saveSettings, useDemo } from "@/lib/demoStore.ts";
 import { Icon, Loading, toast } from "@/components/ui.tsx";
@@ -16,27 +15,7 @@ export function AcceptPanel() {
   const queued = s.waitings.filter((w) => QUEUED.includes(w.status)).length;
   return (
     <>
-      <div className="grid-2">
-        <section className="card">
-          <div className="card-title">
-            <h2>입구용 QR</h2>
-            <span className="chip outline">6단계에서 발급</span>
-          </div>
-          <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
-            <div className="qr-box">
-              QR 자리표시
-              <br />
-              (실제 QR 아님)
-            </div>
-            <div className="stack" style={{ flex: 1, minWidth: 180, gap: 8 }}>
-              <p className="small sub">실제 서비스에서는 추측할 수 없는 서명 토큰으로 QR을 만들고, 유출되면 폐기·재발급할 수 있어요.</p>
-              <Link href="/guest" target="_blank" className="btn primary">
-                <Icon name="phone" />
-                손님 화면 미리보기
-              </Link>
-            </div>
-          </div>
-        </section>
+      <div>
         <section className="card">
           <div className="card-title">
             <h2>신규 접수</h2>

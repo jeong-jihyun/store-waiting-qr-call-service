@@ -63,6 +63,8 @@ export interface WaitingEvent {
 
 export interface Waiting {
   id: string;
+  storeId: string;
+  ticket: string; // 대기표 QR에 담는 추측 불가 토큰
   number: number;
   party: number;
   phoneMasked: string; // 화면에는 항상 마스킹 값만 둔다
@@ -93,6 +95,7 @@ export interface StoreSettings {
   deferSteps: number; // 미루기 시 뒤로 이동하는 팀 수
   defaultTurnMinutes: number; // 기록이 부족할 때 팀당 예상 소요
   accept: AcceptMode;
+  closedDays: number[]; // 정기 휴무 요일(0=일)
 }
 
 export const DEFAULT_SETTINGS: StoreSettings = {
@@ -106,6 +109,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   deferSteps: 2,
   defaultTurnMinutes: 5,
   accept: "OPEN",
+  closedDays: [],
 };
 
 export class TransitionError extends Error {
@@ -246,4 +250,11 @@ export function hourly(list: Waiting[]) {
       count: r.count,
       avgWait: r.waits.length ? Math.round(r.waits.reduce((s, x) => s + x, 0) / r.waits.length) : null,
     }));
+}
+
+/** 스캔한 글자에서 대기표 토큰을 꺼낸다: URL(?t=), NC:토큰, 토큰만 모두 허용 */
+export function parseTicket(raw: string): string | null {
+  const v = raw.trim();
+  const m = v.match(/[?&]t=([A-Za-z0-9]{6,32})/) || v.match(/^NC:([A-Za-z0-9]{6,32})$/i) || v.match(/^([A-Za-z0-9]{6,32})$/);
+  return m ? m[1].toUpperCase() : null;
 }

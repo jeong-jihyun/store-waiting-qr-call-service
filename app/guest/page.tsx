@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { CALLING, FINISHED, estimateWait, isValidPhone } from "@/lib/queue.ts";
-import { addWaiting, getMyTicket, guestCancel, guestDefer, setMyTicket, useDemo, useNow } from "@/lib/demoStore.ts";
+import type { StoreView } from "@/lib/demoStore.ts";
+import { addWaiting, findByTicket, getMyTicket, guestCancel, guestDefer, isClosedToday, setMyTicket, useDemo, useNow } from "@/lib/demoStore.ts";
+import { QrImage } from "@/components/QrImage.tsx";
 import { Icon, Loading, Logo, Sheet, StatusChip, hm, toast } from "@/components/ui.tsx";
 
 export default function GuestPage() {
@@ -9,7 +11,11 @@ export default function GuestPage() {
   const [mine, setMine] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    setMine(getMyTicket());
+    // 대기표 QR(?t=)로 다시 열면 그 대기표를 보여 준다
+    const t = new URLSearchParams(window.location.search).get("t");
+    const byTicket = t ? findByTicket(t) : undefined;
+    if (byTicket) setMyTicket(byTicket.id);
+    setMine(byTicket?.id ?? getMyTicket());
     setReady(true);
   }, []);
   if (!s || !ready) return <Loading />;
@@ -25,24 +31,24 @@ export default function GuestPage() {
           </div>
         </div>
         {w ? (
-          <Ticket id={w.id} onDone={() => { setMyTicket(null); setMine(null); }} />
+          <Ticket s={s} id={w.id} onDone={() => { setMyTicket(null); setMine(null); }} />
         ) : (
-          <JoinForm onJoined={(id) => { setMyTicket(id); setMine(id); }} />
+          <JoinForm s={s} onJoined={(id) => { setMyTicket(id); setMine(id); }} />
         )}
       </div>
     </div>
   );
 }
 
-function JoinForm({ onJoined }: { onJoined: (id: string) => void }) {
-  const s = useDemo()!;
+function JoinForm({ s, onJoined }: { s: StoreView; onJoined: (id: string) => void }) {
   const [party, setParty] = useState(2);
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
   const [privacy, setPrivacy] = useState(false);
   const [notify, setNotify] = useState(true);
   const [err, setErr] = useState<{ phone?: string; privacy?: string; form?: string }>({});
-  const closed = s.settings.accept !== "OPEN";
+  const holiday = isClosedToday(s.settings);
+  const closed = holiday || s.settings.accept !== "OPEN";
 
   const submit = () => {
     const e: typeof err = {};
@@ -59,13 +65,14 @@ function JoinForm({ onJoined }: { onJoined: (id: string) => void }) {
       toast(`이미 ${r.waiting.number}번으로 기다리고 있어요`);
       return onJoined(r.waiting.id);
     }
+    if (r.reason === "HOLIDAY") return setErr({ form: "오늘은 정기 휴무일이에요." });
     setErr({ form: r.reason === "FULL" ? "지금은 대기가 가득 찼어요. 잠시 후 다시 시도해 주세요." : "지금은 접수를 받지 않아요." });
   };
 
   if (closed)
     return (
       <section className="card stack">
-        <h2 style={{ fontSize: 20 }}>{s.settings.accept === "PAUSED" ? "잠시 접수를 멈췄어요" : "오늘 접수가 마감됐어요"}</h2>
+        <h2 style={{ fontSize: 20 }}>{holiday ? "오늘은 정기 휴무일이에요" : s.settings.accept === "PAUSED" ? "잠시 접수를 멈췄어요" : "오늘 접수가 마감됐어요"}</h2>
         <p className="sub">매장 직원에게 문의해 주세요. 접수 시간 {s.settings.openTime}~{s.settings.closeTime}</p>
       </section>
     );
@@ -121,8 +128,7 @@ function JoinForm({ onJoined }: { onJoined: (id: string) => void }) {
   );
 }
 
-function Ticket({ id, onDone }: { id: string; onDone: () => void }) {
-  const s = useDemo()!;
+function Ticket({ s, id, onDone }: { s: StoreView; id: string; onDone: () => void }) {
   const now = useNow(10000);
   const [ask, setAsk] = useState<null | "cancel" | "defer">(null);
   const w = s.waitings.find((x) => x.id === id)!;
@@ -143,9 +149,18 @@ function Ticket({ id, onDone }: { id: string; onDone: () => void }) {
         <p className="notice"><Icon name="info" />곧 차례예요. 매장 근처에서 기다려 주세요.</p>
       )}
       <section className="card ticket">
-        <StatusChip status={w.status} />
-        <div className="big num" style={{ marginTop: 10 }}>{w.number}번</div>
+        <p className="sub small">내 대기번호</p>
+        <div className="big num">{w.number}번</div>
+        <div style={{ margin: "8px 0 4px" }}>
+          <StatusChip status={w.status} />
+        </div>
         <p className="sub">{w.party}명 · {hm(w.createdAt)} 접수</p>
+        {!finished && (
+          <div className="ticket-qr">
+            <QrImage value={`${location.origin}/guest?s=${w.storeId}&t=${w.ticket}`} size={176} label={`${w.number}번 대기표 QR`} />
+            <p className="sub small">입장할 때 직원에게 이 QR을 보여 주세요</p>
+          </div>
+        )}
         {!finished && !calling && (
           <div className="ticket-stats">
             <div className="metric"><b className="num">{est.ahead}팀</b><span>내 앞</span></div>

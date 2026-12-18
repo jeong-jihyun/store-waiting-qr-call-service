@@ -1,7 +1,9 @@
 "use client";
-import { useState } from "react";
-import { CALLING, isValidPhone, queueOrder } from "@/lib/queue.ts";
-import { addWaiting, callWaiting, useDemo, useNow } from "@/lib/demoStore.ts";
+import { useEffect, useState } from "react";
+import { CALLING, FINISHED, STATUS_LABEL, Waiting, aheadCount, isValidPhone, parseTicket, queueOrder } from "@/lib/queue.ts";
+import { addWaiting, callWaiting, enterByScan, findByTicket, heartbeat, logError, useDemo, useNow } from "@/lib/demoStore.ts";
+import { SOURCE_LABEL, ScanSource, useScanner } from "@/lib/scanner.ts";
+import { CameraScanner } from "@/components/CameraScanner.tsx";
 import { Icon, Loading, ScreenHead, Sheet, hm, mins, toast } from "@/components/ui.tsx";
 import { WaitingActions, WaitingRow } from "@/components/WaitingRow.tsx";
 
@@ -9,6 +11,62 @@ export default function StorePage() {
   const s = useDemo();
   const now = useNow(10000);
   const [adding, setAdding] = useState(false);
+  const [camera, setCamera] = useState(false);
+  const [manual, setManual] = useState("");
+  const [result, setResult] = useState<ScanResult | null>(null);
+  const [lastScan, setLastScan] = useState<{ at: number; source: ScanSource } | null>(null);
+  useEffect(() => {
+    if (result?.kind !== "ok") return;
+    const t = setTimeout(() => setResult(null), 2500);
+    return () => clearTimeout(t);
+  }, [result]);
+
+  // 이 화면이 켜져 있음을 관리자 '기기 상태'에 알림(30초마다)
+  const storeId = s?.storeId;
+  useEffect(() => {
+    if (!storeId) return;
+    const beat = () => heartbeat("STORE", "매장 호출 화면", navigator.userAgent.includes("wv") ? "Android 앱" : "웹 브라우저", storeId);
+    beat();
+    const t = setInterval(beat, 30000);
+    return () => clearInterval(t);
+  }, [storeId]);
+
+  const handleScan = (raw: string, source: ScanSource, detail?: string) => {
+    if (!s) return;
+    setCamera(false);
+    setLastScan({ at: Date.now(), source });
+    if (source === "APP" || source === "HID") heartbeat("SCANNER", "핸드 스캐너", detail || SOURCE_LABEL[source], s.storeId);
+    // 대기번호 직접 입력(숫자 1~4자리)
+    if (source === "MANUAL" && /^\d{1,4}$/.test(raw)) {
+      const w = s.waitings.filter((x) => x.number === Number(raw)).sort((a, b) => b.createdAt - a.createdAt)[0];
+      return w ? decide(w, source) : setResult({ kind: "error", title: `${raw}번 대기가 없어요` });
+    }
+    const token = parseTicket(raw);
+    if (!token) {
+      logError("SCAN", `대기표 형식이 아닌 코드를 읽었어요(${SOURCE_LABEL[source]}).`, s.storeId);
+      return setResult({ kind: "error", title: "곧차례 대기표가 아니에요", desc: "손님 휴대폰의 대기표 QR을 다시 찍어 주세요." });
+    }
+    const w = findByTicket(token);
+    if (!w) {
+      logError("SCAN", `등록되지 않은 대기표를 읽었어요(${SOURCE_LABEL[source]}).`, s.storeId);
+      return setResult({ kind: "error", title: "등록되지 않은 대기표예요", desc: "지난 날짜 대기표이거나 잘못된 QR일 수 있어요." });
+    }
+    if (w.storeId !== s.storeId) {
+      logError("SCAN", `다른 매장 대기표(${w.number}번)를 읽었어요.`, s.storeId);
+      return setResult({ kind: "error", title: "다른 매장 대기표예요", desc: `${w.number}번 · 이 매장 대기가 아니에요.` });
+    }
+    decide(w, source);
+  };
+  const decide = (w: Waiting, source: ScanSource) => {
+    if (FINISHED.includes(w.status)) return setResult({ kind: "error", title: `${w.number}번은 이미 ${STATUS_LABEL[w.status]} 처리됐어요`, w });
+    if (CALLING.includes(w.status)) {
+      enterByScan(w.id, SOURCE_LABEL[source]);
+      return setResult({ kind: "ok", title: `${w.number}번 입장 완료`, desc: `${w.party}명 · ${SOURCE_LABEL[source]}`, w });
+    }
+    setResult({ kind: "confirm", title: `${w.number}번은 아직 호출 전이에요`, desc: `앞에 ${aheadCount(s!.waitings, w.id)}팀이 있어요. 그래도 입장 처리할까요?`, w, source });
+  };
+  useScanner(handleScan, !adding && !camera);
+
   if (!s) return <Loading />;
   const order = queueOrder(s.waitings);
   const calling = s.waitings.filter((w) => CALLING.includes(w.status)).sort((a, b) => (a.calledAt ?? 0) - (b.calledAt ?? 0));
@@ -26,12 +84,45 @@ export default function StorePage() {
           </button>
         }
       />
+      {s.all.errors.some((e) => e.storeId === s.storeId && !e.resolved) && (
+        <a href="/admin" className="notice small" style={{ marginBottom: 12, background: "var(--red-bg)", color: "var(--red)" }}>
+          <Icon name="alert" />
+          확인하지 않은 오류가 {s.all.errors.filter((e) => e.storeId === s.storeId && !e.resolved).length}건 있어요 · 관리자 화면 장애 대응에서 확인
+        </a>
+      )}
       {s.settings.accept !== "OPEN" && (
         <p className="notice small" style={{ marginBottom: 16 }}>
           <Icon name="info" />
           지금 QR 신규 접수가 {s.settings.accept === "PAUSED" ? "일시중지" : "마감"} 상태예요(관리자 화면에서 변경).
         </p>
       )}
+
+      <section className="card" style={{ marginBottom: "var(--gap)" }}>
+        <div className="scan-bar">
+          <div className="small" style={{ flex: "1 1 100%", display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+            <span className={`dot ${lastScan ? "on" : ""}`} aria-hidden />
+            <span className="ellipsis">{lastScan ? `${SOURCE_LABEL[lastScan.source]} 입력 받음 · ${hm(lastScan.at)}` : "대기표 QR 스캔 대기 중 · 핸드 스캐너로 바로 찍으세요"}</span>
+          </div>
+          <input
+            className="input"
+            data-scan-target="true"
+            placeholder="대기번호 또는 QR 내용 입력"
+            value={manual}
+            onChange={(e) => setManual(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && manual.trim()) {
+                handleScan(manual.trim(), "MANUAL");
+                setManual("");
+              }
+            }}
+            aria-label="대기번호 또는 QR 직접 입력"
+          />
+          <button className="btn" onClick={() => setCamera(true)}>
+            <Icon name="qr" />
+            카메라로 읽기
+          </button>
+        </div>
+      </section>
 
       <div className="stack">
         {calling.map((w) => {
@@ -83,9 +174,46 @@ export default function StorePage() {
         </section>
       </div>
       <AddSheet open={adding} onClose={() => setAdding(false)} />
+      <Sheet open={camera} onClose={() => setCamera(false)} title="카메라로 대기표 읽기">
+        {camera && (
+          <CameraScanner
+            onScan={(t) => handleScan(t, "CAMERA")}
+            onError={(m) => logError("DEVICE", m, s.storeId)}
+          />
+        )}
+        <div className="btns">
+          <button className="btn" onClick={() => setCamera(false)}>닫기</button>
+        </div>
+      </Sheet>
+      <Sheet open={!!result} onClose={() => setResult(null)} title={result?.kind === "ok" ? "입장 처리했어요" : result?.kind === "confirm" ? "확인이 필요해요" : "처리하지 못했어요"}>
+        {result && (
+          <div className="scan-result">
+            {result.w && <div className="big num">{result.w.number}번</div>}
+            <p style={{ fontWeight: 700, marginTop: 6 }}>{result.title}</p>
+            {result.desc && <p className="sub small" style={{ marginTop: 4 }}>{result.desc}</p>}
+          </div>
+        )}
+        <div className="btns">
+          <button className="btn" onClick={() => setResult(null)}>{result?.kind === "confirm" ? "취소" : "확인"}</button>
+          {result?.kind === "confirm" && (
+            <button
+              className="btn primary"
+              onClick={() => {
+                enterByScan(result.w!.id, SOURCE_LABEL[result.source!]);
+                toast(`${result.w!.number}번 입장 완료`);
+                setResult(null);
+              }}
+            >
+              입장 처리
+            </button>
+          )}
+        </div>
+      </Sheet>
     </main>
   );
 }
+
+type ScanResult = { kind: "ok" | "error" | "confirm"; title: string; desc?: string; w?: Waiting; source?: ScanSource };
 
 function AddSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [party, setParty] = useState(2);
