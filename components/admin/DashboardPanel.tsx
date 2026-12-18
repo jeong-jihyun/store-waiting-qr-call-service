@@ -1,7 +1,7 @@
 "use client";
 // 관리자 대시보드 — 전체 매장 실시간 모니터링(10초마다 갱신)
 import { CALLING, QUEUED, Waiting, hourly, queueOrder, summarize, turnMinutes } from "@/lib/queue.ts";
-import { DemoState, deviceOnline, isClosedToday, selectStore, useDemo, useNow } from "@/lib/demoStore.ts";
+import { DemoState, deviceOnline, isClosedToday, selectStore, useDemo, useNow } from "@/lib/data.ts";
 import { Icon, hm, mins } from "@/components/ui.tsx";
 
 type Level = "red" | "orange";

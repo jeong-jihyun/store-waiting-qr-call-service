@@ -1,7 +1,7 @@
 "use client";
 import { CALLING, queueOrder, turnMinutes } from "@/lib/queue.ts";
 import { useEffect } from "react";
-import { heartbeat, useDemo, useNow } from "@/lib/demoStore.ts";
+import { heartbeat, useDemo, useNow } from "@/lib/data.ts";
 import { Logo, hm } from "@/components/ui.tsx";
 
 export default function DisplayPage() {

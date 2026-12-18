@@ -2,7 +2,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getSecurityRules } from "firebase-admin/security-rules";
-import { db, handle, json, HttpError } from "@/lib/server/admin.ts";
+import { db, handle, json, HttpError, rebuildBoard, storeRef } from "@/lib/server/admin.ts";
+import { DEFAULT_SETTINGS } from "@/lib/queue.ts";
+import { kstDay } from "@/lib/server/ops.ts";
 import { getApps } from "firebase-admin/app";
 
 // 설정이 끝나면 Vercel 에서 SETUP_TOKEN 을 지우면 이 주소는 완전히 막힌다.
@@ -22,6 +24,18 @@ export async function GET(req: Request) {
       const t = Date.now();
       await db().collection("_health").doc("ping").set({ at: t });
       return json({ ok: true, ms: Date.now() - t });
+    }
+    // 배포 후 자동 점검용 임시 매장(점검 끝나면 testDelete 로 지움)
+    if (op === "testStore") {
+      const id = "selftest";
+      await storeRef(id).set({ settings: { ...DEFAULT_SETTINGS, storeName: "점검용 매장(곧 삭제)", accept: "OPEN" }, nextNumber: 1, day: kstDay(Date.now()), ownerUid: "", members: {}, createdAt: Date.now() });
+      await rebuildBoard(id);
+      return json({ ok: true, storeId: id });
+    }
+    if (op === "testDelete") {
+      await db().recursiveDelete(storeRef("selftest"));
+      await db().collection("_health").doc("ping").delete();
+      return json({ ok: true });
     }
     throw new HttpError(400, "unknown op");
   });

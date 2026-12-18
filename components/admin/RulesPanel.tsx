@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { StoreSettings } from "@/lib/queue.ts";
-import { resetDemo, saveSettings, useDemo } from "@/lib/demoStore.ts";
-import { Loading, Sheet, toast } from "@/components/ui.tsx";
+import { LIVE, resetDemo, saveSettings, useDemo } from "@/lib/data.ts";
+import { Loading, Sheet, attempt, toast } from "@/components/ui.tsx";
 
 type NumKey = "maxQueue" | "notifyAhead" | "responseMinutes" | "deferLimit" | "deferSteps";
 const NUMS: { key: NumKey; label: string; unit: string; min: number; max: number; help: string }[] = [
@@ -25,8 +25,7 @@ export function RulesPanel() {
   const save = () => {
     if (!form.storeName.trim()) return toast("매장 이름을 입력해 주세요");
     if (form.openTime >= form.closeTime) return toast("접수 종료 시각이 시작보다 늦어야 해요");
-    saveSettings({ ...form, storeName: form.storeName.trim() });
-    toast("설정을 저장했어요");
+    attempt(() => saveSettings({ ...form, storeName: form.storeName.trim() }, s.storeId), "설정을 저장했어요");
   };
   const num = (k: NumKey, v: string, min: number, max: number) =>
     setForm({ ...form, [k]: Math.max(min, Math.min(max, Number(v.replace(/\D/g, "")) || min)) });
@@ -90,6 +89,7 @@ export function RulesPanel() {
             설정 저장
           </button>
         </section>
+        {!LIVE && (
         <section className="card">
           <div className="card-title">
             <h2>체험 데이터</h2>
@@ -99,6 +99,7 @@ export function RulesPanel() {
             예시 데이터 처음으로
           </button>
         </section>
+        )}
       </div>
       <Sheet open={reset} onClose={() => setReset(false)} title="예시 데이터를 처음으로 되돌릴까요?">
         <p className="sub">이 브라우저에서 바꾼 대기·설정이 모두 지워지고 예시 상태로 돌아가요.</p>

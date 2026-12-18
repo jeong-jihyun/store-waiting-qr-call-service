@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
 import { QUEUED } from "@/lib/queue.ts";
-import { addStore, deleteStore, isClosedToday, selectStore, useDemo } from "@/lib/demoStore.ts";
-import { Sheet, toast } from "@/components/ui.tsx";
+import { addStore, deleteStore, isClosedToday, selectStore, useDemo } from "@/lib/data.ts";
+import { Sheet, attempt, toast } from "@/components/ui.tsx";
 
 const ACCEPT = { OPEN: "접수 중", PAUSED: "일시중지", CLOSED: "마감" } as const;
 
@@ -55,11 +55,9 @@ export function StoresPanel() {
           <input className="input" maxLength={30} placeholder="새 매장 이름" value={name} onChange={(e) => setName(e.target.value)} aria-label="새 매장 이름" />
           <button
             className="btn primary"
-            onClick={() => {
+            onClick={async () => {
               if (!name.trim()) return toast("매장 이름을 입력해 주세요");
-              addStore(name);
-              setName("");
-              toast("매장을 추가했어요. 영업 탭에서 접수를 열어 주세요");
+              if (await attempt(async () => selectStore(await addStore(name)), "매장을 추가했어요. 영업 탭에서 접수를 열어 주세요")) setName("");
             }}
           >
             매장 추가
@@ -91,12 +89,7 @@ export function StoresPanel() {
           <button
             className="btn primary"
             onClick={() => {
-              try {
-                deleteStore(del!);
-                toast("매장을 삭제했어요");
-              } catch (e) {
-                toast((e as Error).message);
-              }
+              attempt(() => deleteStore(del!), "매장을 삭제했어요");
               setDel(null);
             }}
           >

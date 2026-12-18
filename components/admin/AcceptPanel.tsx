@@ -1,7 +1,7 @@
 "use client";
 import { AcceptMode, QUEUED } from "@/lib/queue.ts";
-import { saveSettings, useDemo } from "@/lib/demoStore.ts";
-import { Icon, Loading, toast } from "@/components/ui.tsx";
+import { saveSettings, useDemo } from "@/lib/data.ts";
+import { Icon, Loading, attempt } from "@/components/ui.tsx";
 
 const MODES: { key: AcceptMode; label: string; desc: string }[] = [
   { key: "OPEN", label: "접수 열기", desc: "손님이 QR로 새 대기를 접수할 수 있어요." },
@@ -30,10 +30,7 @@ export function AcceptPanel() {
                   type="radio"
                   name="accept"
                   checked={s.settings.accept === m.key}
-                  onChange={() => {
-                    saveSettings({ accept: m.key });
-                    toast(`${m.label}로 바꿨어요`);
-                  }}
+                  onChange={() => attempt(() => saveSettings({ accept: m.key }, s.storeId), `${m.label}로 바꿨어요`)}
                 />
                 <span>
                   <b>{m.label}</b>

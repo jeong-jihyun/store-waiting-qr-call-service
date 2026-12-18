@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
-import { DeviceKind, StaffRole, addStaff, deviceOnline, patchStaff, reissueInvite, removeDevice, useDemo, useNow } from "@/lib/demoStore.ts";
-import { hm, mins, toast } from "@/components/ui.tsx";
+import { DeviceKind, StaffRole, addStaff, deviceOnline, reissueInvite, removeDevice, setStaffActive, useDemo, useNow } from "@/lib/data.ts";
+import { attempt, hm, mins, toast } from "@/components/ui.tsx";
 
 const KIND: Record<DeviceKind, string> = { STORE: "호출 화면", TV: "TV 화면", SCANNER: "스캐너" };
 
@@ -29,7 +29,7 @@ export function DeviceList({ now }: { now: number }) {
               </div>
             </div>
             <div className="actions">
-              <button className="btn sm" onClick={() => { removeDevice(d.id); toast("기기를 목록에서 뺐어요"); }}>빼기</button>
+              <button className="btn sm" onClick={() => attempt(() => removeDevice(d.id, s.storeId), "기기를 목록에서 뺐어요")}>빼기</button>
             </div>
           </div>
         );
@@ -61,8 +61,8 @@ export function PeoplePanel() {
                 <div className="sub small num">초대 코드 {x.inviteCode}</div>
               </div>
               <div className="actions">
-                <button className="btn sm" onClick={() => { reissueInvite(x.id); toast("초대 코드를 새로 만들었어요"); }}>코드 재발급</button>
-                <button className="btn sm" onClick={() => patchStaff(x.id, { active: !x.active })}>{x.active ? "중지" : "다시 사용"}</button>
+                <button className="btn sm" onClick={() => attempt(() => reissueInvite(x.id, s.storeId), "초대 코드를 새로 만들었어요")}>코드 재발급</button>
+                <button className="btn sm" onClick={() => attempt(() => setStaffActive(x.id, !x.active, s.storeId))}>{x.active ? "중지" : "다시 사용"}</button>
               </div>
             </div>
           ))}
@@ -73,7 +73,7 @@ export function PeoplePanel() {
             <option value="STAFF">직원</option>
             <option value="MANAGER">관리자</option>
           </select>
-          <button className="btn primary" onClick={() => { if (!name.trim()) return toast("이름을 입력해 주세요"); addStaff(name, role); setName(""); toast("직원을 추가했어요. 초대 코드를 전달해 주세요"); }}>
+          <button className="btn primary" onClick={async () => { if (!name.trim()) return toast("이름을 입력해 주세요"); if (await attempt(() => addStaff(name, role, s.storeId), "직원을 추가했어요. 초대 코드를 전달해 주세요")) setName(""); }}>
             추가
           </button>
         </div>

@@ -1,24 +1,49 @@
 "use client";
 import { useEffect, useState } from "react";
 import { CALLING, FINISHED, estimateWait, isValidPhone } from "@/lib/queue.ts";
-import type { StoreView } from "@/lib/demoStore.ts";
-import { addWaiting, findByTicket, getMyTicket, guestCancel, guestDefer, isClosedToday, setMyTicket, useDemo, useNow } from "@/lib/demoStore.ts";
+import type { StoreView } from "@/lib/data.ts";
+import { LIVE, addWaiting, findByTicket, getMyTicket, guestCancel, guestDefer, isClosedToday, setMyTicket, useDemo, useNow } from "@/lib/data.ts";
 import { QrImage } from "@/components/QrImage.tsx";
-import { Icon, Loading, Logo, Sheet, StatusChip, hm, toast } from "@/components/ui.tsx";
+import { Icon, Loading, Logo, Sheet, StatusChip, attempt, hm, toast } from "@/components/ui.tsx";
 
 export default function GuestPage() {
   const s = useDemo();
   const [mine, setMine] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [noStore, setNoStore] = useState(false);
   useEffect(() => {
     // 대기표 QR(?t=)로 다시 열면 그 대기표를 보여 준다
-    const t = new URLSearchParams(window.location.search).get("t");
-    const byTicket = t ? findByTicket(t) : undefined;
-    if (byTicket) setMyTicket(byTicket.id);
-    setMine(byTicket?.id ?? getMyTicket());
+    const q = new URLSearchParams(window.location.search);
+    const t = q.get("t")?.toUpperCase() ?? null;
+    const sid = q.get("s") ?? "";
+    if (LIVE) {
+      if (!sid) setNoStore(true);
+      if (t) setMyTicket(t, sid);
+      setMine(t ?? getMyTicket(sid));
+    } else {
+      const byTicket = t ? findByTicket(t) : undefined;
+      if (byTicket) setMyTicket(byTicket.id);
+      setMine(byTicket?.id ?? getMyTicket());
+    }
     setReady(true);
   }, []);
+  if (noStore)
+    return (
+      <div className="guest">
+        <div className="guest-wrap">
+          <section className="card stack">
+            <h2 style={{ fontSize: 20 }}>매장 입구의 QR을 찍어 주세요</h2>
+            <p className="sub">대기 접수는 매장마다 따로 받아요. 매장에 붙어 있는 곧차례 QR로 다시 들어와 주세요.</p>
+          </section>
+        </div>
+      </div>
+    );
   if (!s || !ready) return <Loading />;
+  const go = (t: string | null) => {
+    setMyTicket(t, s.storeId);
+    if (LIVE) window.location.replace(`/guest?s=${s.storeId}${t ? `&t=${t}` : ""}`);
+    else setMine(t);
+  };
   const w = mine ? s.waitings.find((x) => x.id === mine) : undefined;
   return (
     <div className="guest">
@@ -27,13 +52,13 @@ export default function GuestPage() {
           <Logo />
           <div style={{ minWidth: 0 }}>
             <b className="ellipsis" style={{ display: "block" }}>{s.settings.storeName}</b>
-            <span className="sub small">곧차례 대기 접수 · 체험 화면</span>
+            <span className="sub small">곧차례 대기 접수{LIVE ? "" : " · 체험 화면"}</span>
           </div>
         </div>
         {w ? (
-          <Ticket s={s} id={w.id} onDone={() => { setMyTicket(null); setMine(null); }} />
+          <Ticket s={s} id={w.id} onDone={() => go(null)} />
         ) : (
-          <JoinForm s={s} onJoined={(id) => { setMyTicket(id); setMine(id); }} />
+          <JoinForm s={s} onJoined={(id) => go(id)} />
         )}
       </div>
     </div>
@@ -50,13 +75,22 @@ function JoinForm({ s, onJoined }: { s: StoreView; onJoined: (id: string) => voi
   const holiday = isClosedToday(s.settings);
   const closed = holiday || s.settings.accept !== "OPEN";
 
-  const submit = () => {
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
     const e: typeof err = {};
     if (!isValidPhone(phone)) e.phone = "휴대폰 번호를 정확히 입력해 주세요. (예: 010-1234-5678)";
     if (!privacy) e.privacy = "개인정보 처리 안내를 확인해 주세요.";
     setErr(e);
     if (e.phone || e.privacy) return;
-    const r = addWaiting({ party, phone, note, source: "QR", notifyConsent: notify });
+    setBusy(true);
+    let r;
+    try {
+      r = await addWaiting({ party, phone, note, source: "QR", notifyConsent: notify }, s.storeId);
+    } catch (x) {
+      setBusy(false);
+      return setErr({ form: (x as Error).message });
+    }
+    setBusy(false);
     if (r.ok) {
       toast(`${r.waiting.number}번으로 접수됐어요`);
       return onJoined(r.waiting.id);
@@ -122,8 +156,8 @@ function JoinForm({ s, onJoined }: { s: StoreView; onJoined: (id: string) => voi
         </label>
       </div>
       {err.form && <p className="notice small"><Icon name="alert" />{err.form}</p>}
-      <button className="btn primary block" onClick={submit}>대기 접수하기</button>
-      <p className="sub small">체험 화면이라 실제로 문자가 가지 않고, 번호는 가려진 형태로만 이 브라우저에 저장돼요.</p>
+      <button className="btn primary block" onClick={submit} disabled={busy}>{busy ? "접수 중…" : "대기 접수하기"}</button>
+      <p className="sub small">{LIVE ? "번호는 대기 안내에만 쓰고, 직원 화면에는 가운데를 가린 번호만 보여요." : "체험 화면이라 실제로 문자가 가지 않고, 번호는 가려진 형태로만 이 브라우저에 저장돼요."}</p>
     </section>
   );
 }
@@ -212,12 +246,7 @@ function Ticket({ s, id, onDone }: { s: StoreView; id: string; onDone: () => voi
             className="btn primary"
             onClick={() => {
               setAsk(null);
-              try {
-                guestDefer(id);
-                toast(`뒤로 ${s.settings.deferSteps}팀 미뤘어요`);
-              } catch (e) {
-                toast((e as Error).message);
-              }
+              attempt(() => guestDefer(id, s.storeId), `뒤로 ${s.settings.deferSteps}팀 미뤘어요`);
             }}
           >
             미루기
@@ -232,12 +261,7 @@ function Ticket({ s, id, onDone }: { s: StoreView; id: string; onDone: () => voi
             className="btn primary"
             onClick={() => {
               setAsk(null);
-              try {
-                guestCancel(id);
-                toast("대기를 취소했어요");
-              } catch (e) {
-                toast((e as Error).message);
-              }
+              attempt(() => guestCancel(id, s.storeId), "대기를 취소했어요");
             }}
           >
             대기 취소

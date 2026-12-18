@@ -100,7 +100,8 @@ export function settle(before: Waiting[], after: Waiting[], settings: StoreSetti
 export interface Board {
   storeName: string;
   settings: StoreSettings;
-  queue: { id: string; number: number; party: number; status: string; createdAt: number }[];
+  // 대기표 토큰(id)은 절대 넣지 않는다 — 공개 문서라 누구나 읽을 수 있음
+  queue: { number: number; party: number; status: string; createdAt: number }[];
   calling: { number: number; calledAt: number }[];
   turnMinutes: number;
   turnBasis: string;
@@ -114,7 +115,7 @@ export function buildBoard(settings: StoreSettings, today: Waiting[], now: numbe
   return {
     storeName: settings.storeName,
     settings,
-    queue: order.map((w) => ({ id: w.id, number: w.number, party: w.party, status: w.status, createdAt: w.createdAt })),
+    queue: order.map((w) => ({ number: w.number, party: w.party, status: w.status, createdAt: w.createdAt })),
     calling: today.filter((w) => CALLING.includes(w.status)).map((w) => ({ number: w.number, calledAt: w.calledAt ?? now })),
     turnMinutes: t.minutes,
     turnBasis: t.basis,

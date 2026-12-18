@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import { CALLING, FINISHED, STATUS_LABEL, Waiting, aheadCount, isValidPhone, parseTicket, queueOrder } from "@/lib/queue.ts";
-import { addWaiting, callWaiting, enterByScan, rejoinWaiting, findByTicket, heartbeat, logError, useDemo, useNow } from "@/lib/demoStore.ts";
+import { addWaiting, callWaiting, enterByScan, rejoinWaiting, findByTicket, heartbeat, logError, useDemo, useNow } from "@/lib/data.ts";
 import { SOURCE_LABEL, ScanSource, useScanner } from "@/lib/scanner.ts";
 import { CameraScanner } from "@/components/CameraScanner.tsx";
-import { Icon, Loading, ScreenHead, Sheet, hm, mins, toast } from "@/components/ui.tsx";
+import { Icon, Loading, ScreenHead, Sheet, attempt, hm, mins, toast } from "@/components/ui.tsx";
 import { WaitingActions, WaitingRow } from "@/components/WaitingRow.tsx";
 
 export default function StorePage() {
@@ -60,8 +60,10 @@ export default function StorePage() {
   const decide = (w: Waiting, source: ScanSource) => {
     if (FINISHED.includes(w.status)) return setResult({ kind: "error", title: `${w.number}번은 이미 ${STATUS_LABEL[w.status]} 처리됐어요`, w });
     if (CALLING.includes(w.status)) {
-      enterByScan(w.id, SOURCE_LABEL[source]);
-      return setResult({ kind: "ok", title: `${w.number}번 입장 완료`, desc: `${w.party}명 · ${SOURCE_LABEL[source]}`, w });
+      enterByScan(w.id, SOURCE_LABEL[source])
+        .then(() => setResult({ kind: "ok", title: `${w.number}번 입장 완료`, desc: `${w.party}명 · ${SOURCE_LABEL[source]}`, w }))
+        .catch((e: Error) => setResult({ kind: "error", title: e.message || "처리하지 못했어요", w }));
+      return;
     }
     setResult({ kind: "confirm", title: `${w.number}번은 아직 호출 전이에요`, desc: `앞에 ${aheadCount(s!.waitings, w.id)}팀이 있어요. 그래도 입장 처리할까요?`, w, source });
   };
@@ -153,8 +155,7 @@ export default function StorePage() {
           disabled={!next}
           onClick={() => {
             if (!next) return;
-            callWaiting(next.id);
-            toast(`${next.number}번을 호출했어요`);
+            attempt(() => callWaiting(next.id), `${next.number}번을 호출했어요`);
           }}
         >
           {next ? `다음 손님 호출 · ${next.number}번 ${next.party}명` : "기다리는 손님이 없어요"}
@@ -191,7 +192,7 @@ export default function StorePage() {
           )}
         </section>
       </div>
-      <AddSheet open={adding} onClose={() => setAdding(false)} />
+      <AddSheet open={adding} onClose={() => setAdding(false)} storeId={s.storeId} />
       <Sheet open={camera} onClose={() => setCamera(false)} title="카메라로 대기표 읽기">
         {camera && (
           <CameraScanner
@@ -217,12 +218,7 @@ export default function StorePage() {
             <button
               className="btn primary"
               onClick={() => {
-                try {
-                  rejoinWaiting(result.w!.id, "NEXT", "늦게 도착(대기표 스캔)");
-                  toast(`${result.w!.number}번을 다음 순서로 다시 넣었어요`);
-                } catch (e) {
-                  toast((e as Error).message);
-                }
+                attempt(() => rejoinWaiting(result.w!.id, "NEXT", "늦게 도착(대기표 스캔)"), `${result.w!.number}번을 다음 순서로 다시 넣었어요`);
                 setResult(null);
               }}
             >
@@ -233,8 +229,7 @@ export default function StorePage() {
             <button
               className="btn primary"
               onClick={() => {
-                enterByScan(result.w!.id, SOURCE_LABEL[result.source!]);
-                toast(`${result.w!.number}번 입장 완료`);
+                attempt(() => enterByScan(result.w!.id, SOURCE_LABEL[result.source!]), `${result.w!.number}번 입장 완료`);
                 setResult(null);
               }}
             >
@@ -249,13 +244,18 @@ export default function StorePage() {
 
 type ScanResult = { kind: "ok" | "error" | "confirm"; title: string; desc?: string; w?: Waiting; source?: ScanSource };
 
-function AddSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+function AddSheet({ open, onClose, storeId }: { open: boolean; onClose: () => void; storeId: string }) {
   const [party, setParty] = useState(2);
   const [phone, setPhone] = useState("");
   const [err, setErr] = useState("");
-  const submit = () => {
+  const submit = async () => {
     if (phone && !isValidPhone(phone)) return setErr("휴대폰 번호 형식을 확인해 주세요.");
-    const r = addWaiting({ party, phone, note: "", source: "STAFF", notifyConsent: false });
+    let r;
+    try {
+      r = await addWaiting({ party, phone, note: "", source: "STAFF", notifyConsent: false }, storeId);
+    } catch (e) {
+      return setErr((e as Error).message);
+    }
     if (!r.ok) return setErr(r.reason === "DUPLICATE" ? `이미 ${r.waiting?.number}번으로 대기 중이에요.` : "등록할 수 없어요.");
     toast(`${r.waiting.number}번으로 등록했어요`);
     setPhone("");

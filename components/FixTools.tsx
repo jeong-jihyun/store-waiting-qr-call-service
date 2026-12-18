@@ -2,8 +2,8 @@
 // 대기순 바로잡기 도구: 되돌리기 · 미응답 다시 넣기 · 순서 옮기기
 import { useState } from "react";
 import { FINISHED, QUEUED, REJOIN_LABEL, RejoinAt, STATUS_LABEL, UNDO_MINUTES, Waiting, queueOrder } from "@/lib/queue.ts";
-import { moveWaiting, rejoinWaiting, undoWaiting, useDemo } from "@/lib/demoStore.ts";
-import { Sheet, mins, toast } from "./ui.tsx";
+import { moveWaiting, rejoinWaiting, undoWaiting, useDemo } from "@/lib/data.ts";
+import { Sheet, attempt, mins } from "./ui.tsx";
 
 const UNDO_REASONS = ["직원이 잘못 누름", "손님 요청", "기타"];
 const MOVE_REASONS = ["인원에 맞는 자리가 남", "예약·단체 손님", "순서 실수 바로잡기", "기타"];
@@ -20,16 +20,7 @@ function Reasons({ list, value, onChange }: { list: string[]; value: string; onC
   );
 }
 
-function act(fn: () => void, ok: string) {
-  try {
-    fn();
-    toast(ok);
-    return true;
-  } catch (e) {
-    toast((e as Error).message);
-    return false;
-  }
-}
+const act = (fn: () => unknown, ok: string) => attempt(fn, ok);
 
 export function FixTools({ w, now }: { w: Waiting; now: number }) {
   const s = useDemo();
@@ -73,7 +64,7 @@ export function FixTools({ w, now }: { w: Waiting; now: number }) {
         <Reasons list={UNDO_REASONS} value={reason} onChange={setReason} />
         <div className="btns">
           <button className="btn" onClick={close}>돌아가기</button>
-          <button className="btn primary" disabled={!reason} onClick={() => act(() => undoWaiting(w.id, reason), `${w.number}번을 되돌렸어요`) && close()}>되돌리기</button>
+          <button className="btn primary" disabled={!reason} onClick={async () => (await act(() => undoWaiting(w.id, reason), `${w.number}번을 되돌렸어요`)) && close()}>되돌리기</button>
         </div>
       </Sheet>
 
@@ -89,7 +80,7 @@ export function FixTools({ w, now }: { w: Waiting; now: number }) {
         </div>
         <div className="btns">
           <button className="btn" onClick={close}>돌아가기</button>
-          <button className="btn primary" onClick={() => act(() => rejoinWaiting(w.id, at, reason), `${w.number}번을 ${REJOIN_LABEL[at]}에 넣었어요`) && close()}>다시 넣기</button>
+          <button className="btn primary" onClick={async () => (await act(() => rejoinWaiting(w.id, at, reason), `${w.number}번을 ${REJOIN_LABEL[at]}에 넣었어요`)) && close()}>다시 넣기</button>
         </div>
       </Sheet>
 
@@ -118,7 +109,7 @@ export function FixTools({ w, now }: { w: Waiting; now: number }) {
           <button
             className="btn primary"
             disabled={pos === null || !reason}
-            onClick={() => act(() => moveWaiting(w.id, pos!, reason), `${w.number}번을 ${pos! + 1}번째로 옮겼어요`) && close()}
+            onClick={async () => (await act(() => moveWaiting(w.id, pos!, reason), `${w.number}번을 ${pos! + 1}번째로 옮겼어요`)) && close()}
           >
             옮기기
           </button>

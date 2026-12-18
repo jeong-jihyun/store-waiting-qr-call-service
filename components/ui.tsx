@@ -129,3 +129,15 @@ export function Loading() {
 export const hm = (t?: number) =>
   t ? new Date(t).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "-";
 export const mins = (from: number, now: number) => Math.max(0, Math.floor((now - from) / 60000));
+
+/** 동작 실행 + 결과 안내(체험판·서버 모두 같은 방식). 실패하면 사유를 토스트로 보여 주고 false */
+export async function attempt(fn: () => unknown, ok?: string): Promise<boolean> {
+  try {
+    await fn();
+    if (ok) toast(ok);
+    return true;
+  } catch (e) {
+    toast((e as Error)?.message || "잠시 후 다시 시도해 주세요.");
+    return false;
+  }
+}

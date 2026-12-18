@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { STATUS_LABEL, hourly, summarize } from "@/lib/queue.ts";
-import { useDemo, useNow } from "@/lib/demoStore.ts";
+import { useDemo, useNow } from "@/lib/data.ts";
 import { Icon, Loading, StatusChip, hm, toast } from "@/components/ui.tsx";
 
 export function RecordsPanel() {

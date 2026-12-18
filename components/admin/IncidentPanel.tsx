@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
-import { ErrorKind, pauseAllStores, repairQueue, resetNumbering, resolveError, useDemo, useNow } from "@/lib/demoStore.ts";
-import { Icon, Sheet, hm, toast } from "@/components/ui.tsx";
+import { ErrorKind, pauseAllStores, repairQueue, resetNumbering, resolveError, useDemo, useNow } from "@/lib/data.ts";
+import { Icon, Sheet, attempt, hm, toast } from "@/components/ui.tsx";
 import { DeviceList } from "./PeoplePanel.tsx";
 
 const KIND: Record<ErrorKind, string> = { SCAN: "스캔", NOTIFY: "알림", DEVICE: "기기", SYSTEM: "시스템" };
@@ -38,10 +38,12 @@ export function IncidentPanel() {
             <button className="btn danger block" onClick={() => setAsk("pause")}>전체 매장 접수 중지</button>
             <button
               className="btn block"
-              onClick={() => {
-                const r = repairQueue();
-                toast(`대기 ${r.reordered}팀 순서를 정리했어요${r.duplicates ? ` · 중복 번호 ${r.duplicates}건 확인 필요` : ""}`);
-              }}
+              onClick={() =>
+                attempt(async () => {
+                  const r = await repairQueue(s.storeId);
+                  toast(`대기 ${r.reordered}팀 순서를 정리했어요${r.duplicates ? ` · 중복 번호 ${r.duplicates}건 확인 필요` : ""}`);
+                })
+              }
             >
               대기열 복구
             </button>
@@ -66,7 +68,7 @@ export function IncidentPanel() {
                   <div className="sub small num">{hm(e.at)}{e.resolved ? " · 해결됨" : ""}</div>
                 </div>
                 <div className="actions">
-                  <button className="btn sm" onClick={() => resolveError(e.id, !e.resolved)}>{e.resolved ? "다시 열기" : "해결"}</button>
+                  <button className="btn sm" onClick={() => attempt(() => resolveError(e.id, !e.resolved, s.storeId))}>{e.resolved ? "다시 열기" : "해결"}</button>
                 </div>
               </div>
             ))}
@@ -96,14 +98,14 @@ export function IncidentPanel() {
         <p className="sub">모든 매장의 새 QR 접수가 일시중지돼요. 이미 기다리는 손님은 그대로 호출할 수 있어요. 다시 열 때는 매장마다 '영업' 탭에서 접수 열기를 눌러 주세요.</p>
         <div className="btns">
           <button className="btn" onClick={() => setAsk(null)}>돌아가기</button>
-          <button className="btn primary" onClick={() => { pauseAllStores(); setAsk(null); toast("모든 매장 접수를 멈췄어요"); }}>접수 중지</button>
+          <button className="btn primary" onClick={() => { attempt(() => pauseAllStores(), "모든 매장 접수를 멈췄어요"); setAsk(null); }}>접수 중지</button>
         </div>
       </Sheet>
       <Sheet open={ask === "renumber"} onClose={() => setAsk(null)} title="번호를 1번부터 다시 시작할까요?">
         <p className="sub">진행 중인 대기가 없을 때만 가능해요. 오늘 기록에는 같은 번호가 두 번 보일 수 있어요.</p>
         <div className="btns">
           <button className="btn" onClick={() => setAsk(null)}>돌아가기</button>
-          <button className="btn primary" onClick={() => { try { resetNumbering(); toast("다음 손님은 1번이에요"); } catch (e) { toast((e as Error).message); } setAsk(null); }}>다시 시작</button>
+          <button className="btn primary" onClick={() => { attempt(() => resetNumbering(s.storeId), "다음 손님은 1번이에요"); setAsk(null); }}>다시 시작</button>
         </div>
       </Sheet>
     </div>

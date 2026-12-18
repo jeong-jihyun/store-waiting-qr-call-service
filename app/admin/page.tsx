@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ScreenHead } from "@/components/ui.tsx";
-import { deviceOnline, selectStore, useDemo, useNow } from "@/lib/demoStore.ts";
+import { deviceOnline, selectStore, useDemo, useNow } from "@/lib/data.ts";
 import { AcceptPanel } from "@/components/admin/AcceptPanel.tsx";
 import { RulesPanel } from "@/components/admin/RulesPanel.tsx";
 import { RecordsPanel } from "@/components/admin/RecordsPanel.tsx";

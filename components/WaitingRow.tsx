@@ -1,18 +1,11 @@
 "use client";
 import { useState } from "react";
 import { CALLING, QUEUED, STATUS_LABEL, StoreSettings, Waiting } from "@/lib/queue.ts";
-import { callWaiting, changeStatus } from "@/lib/demoStore.ts";
-import { Icon, Sheet, StatusChip, hm, mins, toast } from "./ui.tsx";
+import { callWaiting, changeStatus } from "@/lib/data.ts";
+import { Icon, Sheet, StatusChip, attempt, hm, mins } from "./ui.tsx";
 import { FixTools } from "./FixTools.tsx";
 
-function run(fn: () => void, ok: string) {
-  try {
-    fn();
-    toast(ok);
-  } catch (e) {
-    toast((e as Error).message);
-  }
-}
+const run = (fn: () => unknown, ok: string) => attempt(fn, ok);
 
 export function WaitingActions({ w, settings, now, compact, big }: { w: Waiting; settings: StoreSettings; now: number; compact?: boolean; big?: boolean }) {
   const sz = big ? "btn" : "btn sm";

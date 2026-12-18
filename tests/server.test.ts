@@ -49,4 +49,5 @@ test("상황판에는 전화번호가 없음", () => {
   const b = buildBoard(DEFAULT_SETTINGS, final, NOW);
   assert.equal(b.queue[0].status, "NOTIFIED");
   assert.ok(!JSON.stringify(b).includes("1111") && !JSON.stringify(b).includes("phone"));
+  assert.ok(!JSON.stringify(b).includes('"A"'), "대기표 토큰 노출 금지");
 });

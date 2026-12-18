@@ -226,7 +226,7 @@ export interface StoreView {
   waitings: Waiting[];
 }
 const viewCache = new WeakMap<DemoState, Map<string, StoreView>>();
-function view(st: DemoState, id: string): StoreView {
+export function viewOf(st: DemoState, id: string): StoreView {
   let m = viewCache.get(st);
   if (!m) viewCache.set(st, (m = new Map()));
   let v = m.get(id);
@@ -244,7 +244,7 @@ export function useDemo(): StoreView | null {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   if (!st || !ready) return null;
-  return view(st, currentStoreId(st));
+  return viewOf(st, currentStoreId(st));
 }
 
 export function useNow(intervalMs = 15000) {
