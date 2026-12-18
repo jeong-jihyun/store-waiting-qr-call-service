@@ -1,0 +1,108 @@
+"use client";
+import { useEffect, useState } from "react";
+import { StoreSettings } from "@/lib/queue.ts";
+import { resetDemo, saveSettings, useDemo } from "@/lib/demoStore.ts";
+import { Loading, Sheet, toast } from "@/components/ui.tsx";
+
+type NumKey = "maxQueue" | "notifyAhead" | "responseMinutes" | "deferLimit" | "deferSteps";
+const NUMS: { key: NumKey; label: string; unit: string; min: number; max: number; help: string }[] = [
+  { key: "maxQueue", label: "최대 대기", unit: "팀", min: 1, max: 200, help: "대기가 이만큼 차면 QR 접수를 잠시 막아요." },
+  { key: "notifyAhead", label: "곧 차례 알림", unit: "팀 전", min: 1, max: 10, help: "앞에 남은 팀이 이 수 이하가 되면 손님에게 알려요." },
+  { key: "responseMinutes", label: "호출 응답 제한", unit: "분", min: 1, max: 30, help: "지나도 자동 미응답 처리는 하지 않고 직원 화면에만 표시해요." },
+  { key: "deferLimit", label: "미루기 횟수", unit: "회", min: 0, max: 3, help: "손님 한 명이 순서를 미룰 수 있는 횟수예요(0이면 사용 안 함)." },
+  { key: "deferSteps", label: "미루기 이동", unit: "팀", min: 1, max: 5, help: "한 번 미룰 때 뒤로 이동하는 팀 수예요." },
+];
+
+export default function SettingsPage() {
+  const s = useDemo();
+  const [form, setForm] = useState<StoreSettings | null>(null);
+  const [reset, setReset] = useState(false);
+  useEffect(() => {
+    if (s && !form) setForm(s.settings);
+  }, [s, form]);
+  if (!s || !form) return <Loading />;
+
+  const save = () => {
+    if (!form.storeName.trim()) return toast("매장 이름을 입력해 주세요");
+    if (form.openTime >= form.closeTime) return toast("접수 종료 시각이 시작보다 늦어야 해요");
+    saveSettings({ ...form, storeName: form.storeName.trim() });
+    toast("설정을 저장했어요");
+  };
+  const num = (k: NumKey, v: string, min: number, max: number) =>
+    setForm({ ...form, [k]: Math.max(min, Math.min(max, Number(v.replace(/\D/g, "")) || min)) });
+
+  return (
+    <>
+      <div className="topbar">
+        <h1>설정</h1>
+        <button className="btn primary sm" onClick={save}>
+          저장
+        </button>
+      </div>
+      <div className="grid-2">
+        <section className="card stack">
+          <div className="card-title" style={{ marginBottom: 0 }}>
+            <h2>매장·운영시간</h2>
+          </div>
+          <div className="field">
+            <label htmlFor="sn">매장 이름</label>
+            <input id="sn" className="input" maxLength={30} value={form.storeName} onChange={(e) => setForm({ ...form, storeName: e.target.value })} />
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            <div className="field">
+              <label htmlFor="ot">접수 시작</label>
+              <input id="ot" type="time" className="input" value={form.openTime} onChange={(e) => setForm({ ...form, openTime: e.target.value })} />
+            </div>
+            <div className="field">
+              <label htmlFor="ct">접수 종료</label>
+              <input id="ct" type="time" className="input" value={form.closeTime} onChange={(e) => setForm({ ...form, closeTime: e.target.value })} />
+            </div>
+          </div>
+        </section>
+        <section className="card stack">
+          <div className="card-title" style={{ marginBottom: 0 }}>
+            <h2>대기 규칙</h2>
+          </div>
+          {NUMS.map((n) => (
+            <div className="field" key={n.key}>
+              <label htmlFor={n.key}>{n.label}</label>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <input id={n.key} className="input num" inputMode="numeric" style={{ maxWidth: 120 }} value={form[n.key]} onChange={(e) => num(n.key, e.target.value, n.min, n.max)} />
+                <span className="sub">{n.unit}</span>
+              </div>
+              <span className="sub small">{n.help}</span>
+            </div>
+          ))}
+        </section>
+        <section className="card">
+          <div className="card-title">
+            <h2>체험 데이터</h2>
+          </div>
+          <p className="sub small">지금 보이는 대기·기록은 모두 예시예요. 처음 상태로 되돌릴 수 있어요.</p>
+          <button className="btn danger block" style={{ marginTop: 12 }} onClick={() => setReset(true)}>
+            예시 데이터 처음으로
+          </button>
+        </section>
+      </div>
+      <Sheet open={reset} onClose={() => setReset(false)} title="예시 데이터를 처음으로 되돌릴까요?">
+        <p className="sub">이 브라우저에서 바꾼 대기·설정이 모두 지워지고 예시 상태로 돌아가요.</p>
+        <div className="btns">
+          <button className="btn" onClick={() => setReset(false)}>
+            돌아가기
+          </button>
+          <button
+            className="btn primary"
+            onClick={() => {
+              resetDemo();
+              setForm(null);
+              setReset(false);
+              toast("예시 데이터로 되돌렸어요");
+            }}
+          >
+            되돌리기
+          </button>
+        </div>
+      </Sheet>
+    </>
+  );
+}

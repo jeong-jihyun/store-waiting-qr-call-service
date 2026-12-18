@@ -1,0 +1,249 @@
+// 곧차례 대기 상태 모델 — docs/PRJ-0420_기획-통합개정_v1.1.md 4장 기준
+// 화면(데모)과 이후 서버(Firestore) 처리에서 같은 규칙을 쓰도록 순수 함수로만 구성한다.
+
+export type Status =
+  | "WAITING"
+  | "NOTIFIED"
+  | "CALLED"
+  | "RECALLED"
+  | "DEFERRED"
+  | "ENTERED"
+  | "CANCELLED"
+  | "NO_SHOW";
+
+export const STATUS_LABEL: Record<Status, string> = {
+  WAITING: "대기",
+  NOTIFIED: "곧 차례",
+  CALLED: "호출 중",
+  RECALLED: "재호출",
+  DEFERRED: "미룸",
+  ENTERED: "입장 완료",
+  CANCELLED: "취소",
+  NO_SHOW: "미응답",
+};
+
+/** 상태 칩 색 구분: 대기(블루)·곧 차례(오렌지)·호출(레드)·입장(그린)·종료(회색) */
+export const STATUS_TONE: Record<Status, "blue" | "orange" | "red" | "green" | "gray"> = {
+  WAITING: "blue",
+  DEFERRED: "blue",
+  NOTIFIED: "orange",
+  CALLED: "red",
+  RECALLED: "red",
+  ENTERED: "green",
+  CANCELLED: "gray",
+  NO_SHOW: "gray",
+};
+
+export const TRANSITIONS: Record<Status, Status[]> = {
+  WAITING: ["NOTIFIED", "CALLED", "CANCELLED"],
+  NOTIFIED: ["CALLED", "CANCELLED", "DEFERRED"],
+  CALLED: ["ENTERED", "NO_SHOW", "RECALLED"],
+  RECALLED: ["ENTERED", "NO_SHOW", "CANCELLED"],
+  DEFERRED: ["WAITING", "CANCELLED"],
+  ENTERED: [],
+  CANCELLED: [],
+  NO_SHOW: [],
+};
+
+/** 아직 줄에 서 있는(호출 전) 상태 */
+export const QUEUED: Status[] = ["WAITING", "NOTIFIED", "DEFERRED"];
+/** 호출되어 응답을 기다리는 상태 */
+export const CALLING: Status[] = ["CALLED", "RECALLED"];
+export const FINISHED: Status[] = ["ENTERED", "CANCELLED", "NO_SHOW"];
+
+export type Actor = "GUEST" | "STAFF" | "SYSTEM";
+
+export interface WaitingEvent {
+  from: Status | null;
+  to: Status;
+  at: number;
+  by: Actor;
+  reason?: string;
+}
+
+export interface Waiting {
+  id: string;
+  number: number;
+  party: number;
+  phoneMasked: string; // 화면에는 항상 마스킹 값만 둔다
+  phoneLast4: string;
+  note: string;
+  source: "QR" | "STAFF";
+  status: Status;
+  sortKey: number;
+  createdAt: number;
+  calledAt?: number;
+  endedAt?: number;
+  recallCount: number;
+  deferCount: number;
+  notifyConsent: boolean;
+  events: WaitingEvent[];
+}
+
+export type AcceptMode = "OPEN" | "PAUSED" | "CLOSED";
+
+export interface StoreSettings {
+  storeName: string;
+  openTime: string; // "11:00"
+  closeTime: string; // "20:30"
+  maxQueue: number; // 대기 중 최대 팀 수
+  notifyAhead: number; // 앞 N팀 남으면 곧 차례 알림
+  responseMinutes: number; // 호출 응답 제한(경과해도 자동 미응답 아님)
+  deferLimit: number; // 손님당 미루기 횟수
+  deferSteps: number; // 미루기 시 뒤로 이동하는 팀 수
+  defaultTurnMinutes: number; // 기록이 부족할 때 팀당 예상 소요
+  accept: AcceptMode;
+}
+
+export const DEFAULT_SETTINGS: StoreSettings = {
+  storeName: "오늘의 국수(예시 매장)",
+  openTime: "11:00",
+  closeTime: "20:30",
+  maxQueue: 30,
+  notifyAhead: 2,
+  responseMinutes: 5,
+  deferLimit: 1,
+  deferSteps: 2,
+  defaultTurnMinutes: 5,
+  accept: "OPEN",
+};
+
+export class TransitionError extends Error {
+  code = 409;
+}
+
+export function canTransition(from: Status, to: Status) {
+  return TRANSITIONS[from].includes(to);
+}
+
+export function transition(
+  w: Waiting,
+  to: Status,
+  by: Actor,
+  now: number,
+  reason?: string
+): Waiting {
+  if (!canTransition(w.status, to)) {
+    throw new TransitionError(`${STATUS_LABEL[w.status]} 상태에서는 ${STATUS_LABEL[to]}(으)로 바꿀 수 없어요.`);
+  }
+  const next: Waiting = {
+    ...w,
+    status: to,
+    events: [...w.events, { from: w.status, to, at: now, by, reason }],
+  };
+  if (to === "CALLED" || to === "RECALLED") next.calledAt = now;
+  if (to === "RECALLED") next.recallCount = w.recallCount + 1;
+  if (FINISHED.includes(to)) next.endedAt = now;
+  return next;
+}
+
+/** 대기열 순서(호출 전 팀만) */
+export function queueOrder(list: Waiting[]) {
+  return list.filter((w) => QUEUED.includes(w.status)).sort((a, b) => a.sortKey - b.sortKey);
+}
+
+/** 내 앞 팀 수: 호출 전 상태 중 나보다 앞선 팀 */
+export function aheadCount(list: Waiting[], id: string) {
+  const order = queueOrder(list);
+  const idx = order.findIndex((w) => w.id === id);
+  return idx < 0 ? 0 : idx;
+}
+
+/** 최근 입장 간격으로 팀당 평균 소요(분) 추정. 기록 3건 미만이면 기본값 */
+export function turnMinutes(list: Waiting[], settings: StoreSettings) {
+  const ends = list
+    .filter((w) => w.status === "ENTERED" && w.endedAt)
+    .map((w) => w.endedAt as number)
+    .sort((a, b) => a - b)
+    .slice(-11);
+  if (ends.length < 4) return { minutes: settings.defaultTurnMinutes, basis: "기본값" as const };
+  const gaps = ends.slice(1).map((t, i) => t - ends[i]);
+  const avg = gaps.reduce((s, g) => s + g, 0) / gaps.length / 60000;
+  return { minutes: Math.min(30, Math.max(1, Math.round(avg))), basis: "최근 입장 기록" as const };
+}
+
+export function estimateWait(list: Waiting[], id: string, settings: StoreSettings) {
+  const ahead = aheadCount(list, id);
+  const t = turnMinutes(list, settings);
+  const calling = list.filter((w) => CALLING.includes(w.status)).length;
+  return { ahead, minutes: (ahead + (calling ? 1 : 0)) * t.minutes, basis: t.basis };
+}
+
+/** 앞 팀 수가 기준 이하가 된 대기 건은 곧 차례(NOTIFIED)로 바꾼다 — 자동 '호출'은 하지 않는다 */
+export function applyAutoNotify(list: Waiting[], settings: StoreSettings, now: number) {
+  const order = queueOrder(list);
+  const toNotify = new Set(
+    order.filter((w, i) => w.status === "WAITING" && i < settings.notifyAhead).map((w) => w.id)
+  );
+  if (!toNotify.size) return list;
+  return list.map((w) =>
+    toNotify.has(w.id) ? transition(w, "NOTIFIED", "SYSTEM", now, `앞 ${settings.notifyAhead}팀 이하`) : w
+  );
+}
+
+/** 손님 미루기: 정책 범위 안에서 뒤로 N팀 이동 */
+export function deferWaiting(list: Waiting[], id: string, settings: StoreSettings, now: number) {
+  const w = list.find((x) => x.id === id);
+  if (!w) throw new TransitionError("대기 건을 찾을 수 없어요.");
+  if (w.deferCount >= settings.deferLimit) throw new TransitionError(`미루기는 ${settings.deferLimit}회까지 가능해요.`);
+  const order = queueOrder(list);
+  const idx = order.findIndex((x) => x.id === id);
+  if (idx < 0) throw new TransitionError("호출 전 대기 건만 미룰 수 있어요.");
+  const target = order[Math.min(order.length - 1, idx + settings.deferSteps)];
+  if (target.id === id) throw new TransitionError("뒤에 기다리는 팀이 없어 미룰 수 없어요.");
+  const after = order[order.indexOf(target) + 1];
+  const sortKey = after ? (target.sortKey + after.sortKey) / 2 : target.sortKey + 1000;
+  let moved = w;
+  if (moved.status === "WAITING") moved = transition(moved, "NOTIFIED", "SYSTEM", now);
+  moved = transition(moved, "DEFERRED", "GUEST", now, `뒤로 ${settings.deferSteps}팀`);
+  moved = transition(moved, "WAITING", "SYSTEM", now);
+  moved = { ...moved, sortKey, deferCount: w.deferCount + 1 };
+  return list.map((x) => (x.id === id ? moved : x));
+}
+
+export function maskPhone(raw: string) {
+  const d = raw.replace(/\D/g, "");
+  return { masked: `${d.slice(0, 3)}-****-${d.slice(-4)}`, last4: d.slice(-4) };
+}
+
+export function isValidPhone(raw: string) {
+  return /^01[016789]\d{7,8}$/.test(raw.replace(/\D/g, ""));
+}
+
+/** 집계: 모든 숫자가 같은 분모(오늘 접수 전체)에서 나오도록 한다 */
+export function summarize(list: Waiting[]) {
+  const by = (s: Status[]) => list.filter((w) => s.includes(w.status)).length;
+  const entered = list.filter((w) => w.status === "ENTERED" && w.endedAt);
+  const avgWait = entered.length
+    ? Math.round(
+        entered.reduce((s, w) => s + ((w.calledAt ?? w.endedAt!) - w.createdAt), 0) / entered.length / 60000
+      )
+    : null;
+  return {
+    total: list.length,
+    queued: by(QUEUED),
+    calling: by(CALLING),
+    entered: by(["ENTERED"]),
+    cancelled: by(["CANCELLED"]),
+    noShow: by(["NO_SHOW"]),
+    avgWait,
+  };
+}
+
+export function hourly(list: Waiting[]) {
+  const map = new Map<number, { count: number; waits: number[] }>();
+  for (const w of list) {
+    const h = new Date(w.createdAt).getHours();
+    const row = map.get(h) ?? { count: 0, waits: [] };
+    row.count++;
+    if (w.status === "ENTERED" && w.calledAt) row.waits.push((w.calledAt - w.createdAt) / 60000);
+    map.set(h, row);
+  }
+  return [...map.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([h, r]) => ({
+      hour: h,
+      count: r.count,
+      avgWait: r.waits.length ? Math.round(r.waits.reduce((s, x) => s + x, 0) / r.waits.length) : null,
+    }));
+}
