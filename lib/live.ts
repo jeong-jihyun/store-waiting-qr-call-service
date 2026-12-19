@@ -4,7 +4,7 @@
 //  - 손님·TV(/guest, /display): 로그인 없이 공개 상황판 + 내 대기표 하나만 구독
 //  - 모든 대기 변경은 서버 API(트랜잭션)로만
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { GoogleAuthProvider, User, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from "firebase/auth";
+import { GoogleAuthProvider, User, onAuthStateChanged, signInWithCustomToken, signInWithPopup, signInWithRedirect, signOut } from "firebase/auth";
 import { Unsubscribe, addDoc, collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where } from "firebase/firestore";
 import { LIVE, fbAuth, fbDb } from "./firebase/client.ts";
 import { DEFAULT_SETTINGS, StoreSettings, Waiting } from "./queue.ts";
@@ -70,6 +70,7 @@ export async function signInGoogle() {
   }
 }
 export const logout = () => signOut(fbAuth());
+export const signInWithToken = (t: string) => signInWithCustomToken(fbAuth(), t);
 export async function idToken() {
   const u = fbAuth().currentUser;
   if (!u) throw new Error("로그인이 필요해요.");

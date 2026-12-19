@@ -1,6 +1,7 @@
 "use client";
 // 직원 화면 입구: 실서비스에서는 로그인 → (매장이 없으면) 매장 만들기 또는 초대 코드 입력
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { LIVE, addStore, joinByCode, selectStore } from "@/lib/data.ts";
 import { logout, signInGoogle, useAuth, useStaffState, useStoresLoaded } from "@/lib/live.ts";
 import { Loading, Logo, attempt, toast } from "./ui.tsx";
@@ -17,6 +18,14 @@ function LiveGate({ children }: { children: ReactNode }) {
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const path = usePathname() || "/store";
+  const [providers, setProviders] = useState({ kakao: false, naver: false });
+  useEffect(() => {
+    fetch("/api/auth/providers")
+      .then((r) => r.json())
+      .then(setProviders)
+      .catch(() => {});
+  }, []);
 
   if (!auth.ready) return <Loading />;
   if (!auth.user)
@@ -30,17 +39,27 @@ function LiveGate({ children }: { children: ReactNode }) {
           </div>
         </header>
         <section className="card stack">
-          <button className="btn primary block" onClick={() => attempt(signInGoogle)}>
+          {providers.kakao && (
+            <a className="btn block login-kakao" href={`/api/auth/kakao?next=${encodeURIComponent(path)}`}>
+              카카오로 로그인
+            </a>
+          )}
+          {providers.naver && (
+            <a className="btn block login-naver" href={`/api/auth/naver?next=${encodeURIComponent(path)}`}>
+              네이버로 로그인
+            </a>
+          )}
+          <button className="btn block" onClick={() => attempt(signInGoogle)}>
             Google 계정으로 로그인
           </button>
-          <p className="sub small">카카오·네이버 로그인은 곧 추가돼요.</p>
+          <p className="sub small">처음 로그인한 방식으로 계속 로그인해 주세요. 방식마다 다른 계정이라, 다른 방식으로 들어오면 매장 초대 코드가 다시 필요해요.</p>
         </section>
       </main>
     );
   if (!loaded || (staff === null && loaded)) return <Loading />;
   const foot = (
     <p className="sub small" style={{ textAlign: "center", padding: "8px 16px 24px" }}>
-      {auth.user.email} · <button className="btn ghost sm" onClick={() => logout()}>로그아웃</button>
+      {auth.user.email || auth.user.displayName} · <button className="btn ghost sm" onClick={() => logout()}>로그아웃</button>
     </p>
   );
   if (!staff || !staff.stores.length)
