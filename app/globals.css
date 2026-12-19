@@ -369,3 +369,8 @@ h1, h2, h3, p { margin: 0; }
 .bar-total > i { width: 100%; background: var(--brand); display: block; border-radius: 0; }
 .pick-row { width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; text-align: left; cursor: pointer; font: inherit; color: inherit; }
 .pick-row:first-child { border-top: 0; }
+/* 매장 호출 화면 큰 버튼(현장 등록·QR 읽기) */
+.big-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.big-btn { min-height: 64px; font-size: 18px; border-radius: 16px; gap: 10px; }
+.big-btn svg { width: 26px; height: 26px; }
+@media (min-width: 821px) { .big-btn { min-height: 72px; font-size: 19px; } }

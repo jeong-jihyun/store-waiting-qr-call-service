@@ -106,12 +106,6 @@ export default function StorePage() {
       <ScreenHead
         title="매장 호출"
         sub={`${s.settings.storeName} · 대기 ${order.length}팀`}
-        right={
-          <button className="btn sm" onClick={() => setAdding(true)}>
-            <Icon name="plus" />
-            현장 등록
-          </button>
-        }
       />
       {s.all.errors.some((e) => e.storeId === s.storeId && !e.resolved) && (
         <a href="/admin" className="notice small" style={{ marginBottom: 12, background: "var(--red-bg)", color: "var(--red)" }}>
@@ -146,9 +140,15 @@ export default function StorePage() {
             }}
             aria-label="대기번호, 전화 뒤 4자리 또는 QR 직접 입력"
           />
-          <button className="btn" onClick={() => setCamera(true)}>
+        </div>
+        <div className="big-actions">
+          <button className="btn big-btn" onClick={() => setAdding(true)}>
+            <Icon name="plus" />
+            현장 등록
+          </button>
+          <button className="btn big-btn primary" onClick={() => setCamera(true)}>
             <Icon name="qr" />
-            카메라로 읽기
+            QR 읽기
           </button>
         </div>
       </section>
