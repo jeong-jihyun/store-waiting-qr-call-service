@@ -9,10 +9,12 @@ import { Icon, Loading, ScreenHead, Sheet, attempt, hm, mins, toast } from "@/co
 import { WaitingActions, WaitingRow } from "@/components/WaitingRow.tsx";
 import { StatusChip } from "@/components/ui.tsx";
 import { smsHref } from "@/lib/sms.ts";
+import { TvGuide } from "@/components/TvGuide.tsx";
 
 export default function StorePage() {
   const s = useDemo();
   const now = useNow(10000);
+  const [tab, setTab] = useState<"call" | "tv">("call");
   const [adding, setAdding] = useState(false);
   const [camera, setCamera] = useState(false);
   const [manual, setManual] = useState("");
@@ -92,7 +94,7 @@ export default function StorePage() {
     }
     setResult({ kind: "confirm", title: `${w.number}번은 아직 호출 전이에요`, desc: `앞에 ${aheadCount(s!.waitings, w.id)}팀이 있어요. 그래도 입장 처리할까요?`, w, source });
   };
-  useScanner(handleScan, !adding && !camera);
+  useScanner(handleScan, !adding && !camera && tab === "call");
 
   if (!s) return <Loading />;
   const order = queueOrder(s.waitings);
@@ -102,12 +104,32 @@ export default function StorePage() {
   const done = s.waitings.filter((w) => FINISHED.includes(w.status) && w.endedAt).sort((a, b) => b.endedAt! - a.endedAt!);
   const recent = [...new Set([...done.slice(0, 6), ...done.filter((w) => w.status === "NO_SHOW")])];
 
+  const tabs = (
+    <nav className="tabs" role="tablist" aria-label="매장 화면 메뉴">
+      <button role="tab" aria-selected={tab === "call"} className={tab === "call" ? "on" : ""} onClick={() => setTab("call")}>
+        호출
+      </button>
+      <button role="tab" aria-selected={tab === "tv"} className={tab === "tv" ? "on" : ""} onClick={() => setTab("tv")}>
+        TV 가이드
+      </button>
+    </nav>
+  );
+  if (tab === "tv")
+    return (
+      <main className="page">
+        <ScreenHead title="매장 호출" sub={`${s.settings.storeName} · 대기 ${order.length}팀`} />
+        {tabs}
+        <TvGuide />
+      </main>
+    );
+
   return (
     <main className="page">
       <ScreenHead
         title="매장 호출"
         sub={`${s.settings.storeName} · 대기 ${order.length}팀`}
       />
+      {tabs}
       {s.all.errors.some((e) => e.storeId === s.storeId && !e.resolved) && (
         <a href="/admin" className="notice small" style={{ marginBottom: 12, background: "var(--red-bg)", color: "var(--red)" }}>
           <Icon name="alert" />
