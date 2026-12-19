@@ -25,7 +25,10 @@ export function RulesPanel() {
   const save = () => {
     if (!form.storeName.trim()) return toast("매장 이름을 입력해 주세요");
     if (form.openTime >= form.closeTime) return toast("접수 종료 시각이 시작보다 늦어야 해요");
-    attempt(() => saveSettings({ ...form, storeName: form.storeName.trim() }, s.storeId), "설정을 저장했어요");
+    // 이 칸에서 고치는 항목만 보낸다(접수 열기/중지·TV 영상은 다른 칸에서 바뀌므로 덮어쓰지 않음)
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { accept, media, ...rules } = form;
+    attempt(() => saveSettings({ ...rules, storeName: form.storeName.trim() }, s.storeId), "설정을 저장했어요");
   };
   const num = (k: NumKey, v: string, min: number, max: number) =>
     setForm({ ...form, [k]: Math.max(min, Math.min(max, Number(v.replace(/\D/g, "")) || min)) });
