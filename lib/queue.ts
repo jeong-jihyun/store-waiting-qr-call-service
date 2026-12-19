@@ -67,8 +67,9 @@ export interface Waiting {
   ticket: string; // 대기표 QR에 담는 추측 불가 토큰
   number: number;
   party: number;
-  phoneMasked: string; // 화면에는 항상 마스킹 값만 둔다
+  phoneMasked: string; // 목록에는 가린 번호
   phoneLast4: string;
+  phone?: string; // 전체 번호(직원이 전화할 때만 보임, 대기 종료 30일 후 자동 삭제)
   note: string;
   source: "QR" | "STAFF";
   status: Status;
@@ -268,6 +269,12 @@ export function deferWaiting(list: Waiting[], id: string, settings: StoreSetting
 export function maskPhone(raw: string) {
   const d = raw.replace(/\D/g, "");
   return { masked: `${d.slice(0, 3)}-****-${d.slice(-4)}`, last4: d.slice(-4) };
+}
+
+/** 010-1234-5678 형태로 */
+export function formatPhone(raw: string) {
+  const d = raw.replace(/\D/g, "");
+  return d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : d;
 }
 
 export function isValidPhone(raw: string) {

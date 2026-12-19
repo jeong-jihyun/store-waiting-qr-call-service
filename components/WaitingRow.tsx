@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { CALLING, QUEUED, STATUS_LABEL, StoreSettings, Waiting, aheadCount } from "@/lib/queue.ts";
+import { CALLING, QUEUED, STATUS_LABEL, StoreSettings, Waiting, aheadCount, formatPhone } from "@/lib/queue.ts";
 import { callWaiting, changeStatus, enterByScan, useDemo } from "@/lib/data.ts";
 import { Icon, Sheet, StatusChip, attempt, hm, mins } from "./ui.tsx";
 import { FixTools } from "./FixTools.tsx";
@@ -140,7 +140,15 @@ export function WaitingRow({ w, settings, now, ahead, compact }: { w: Waiting; s
             {hm(w.createdAt)} · {w.source === "QR" ? "QR 접수" : "직원 등록"}
           </dd>
           <dt>연락처</dt>
-          <dd className="num">{w.phoneMasked}</dd>
+          <dd className="num">
+            {w.phone ? (
+              <a href={`tel:${w.phone}`} style={{ color: "var(--brand-ink)", fontWeight: 700, textDecoration: "underline" }}>
+                {formatPhone(w.phone)} · 전화 걸기
+              </a>
+            ) : (
+              w.phoneMasked
+            )}
+          </dd>
           <dt>알림 동의</dt>
           <dd>{w.notifyConsent ? "동의" : "미동의(화면 확인)"}</dd>
           {w.note && (

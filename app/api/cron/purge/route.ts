@@ -19,7 +19,7 @@ export async function GET(req: Request) {
       let n = 0;
       for (const d of old.docs) {
         if (d.get("purged")) continue;
-        batch.update(d.ref, { phoneMasked: "삭제됨", phoneLast4: "", phoneHash: "", note: "", pushSub: FieldValue.delete(), purged: true, purgedAt: Date.now() });
+        batch.update(d.ref, { phoneMasked: "삭제됨", phoneLast4: "", phoneHash: "", phone: FieldValue.delete(), note: "", pushSub: FieldValue.delete(), purged: true, purgedAt: Date.now() });
         if (++n >= 400) break;
       }
       if (n) {

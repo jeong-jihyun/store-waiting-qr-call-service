@@ -355,6 +355,7 @@ export function addWaiting(input: NewWaitingInput, storeId = currentStoreId()): 
     party: input.party,
     phoneMasked: input.phone ? m.masked : "연락처 없음",
     phoneLast4: input.phone ? m.last4 : "",
+    ...(input.phone ? { phone: input.phone.replace(/\D/g, "") } : {}),
     note: input.note.trim().slice(0, 60),
     source: input.source,
     status: "WAITING",

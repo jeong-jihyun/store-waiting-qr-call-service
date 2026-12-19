@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { PushState, armAudio, buzz, chime, enablePush, flashTitle, pushState } from "@/lib/alerts.ts";
-import { CALLING, FINISHED, estimateWait, hoursLabel, isValidPhone } from "@/lib/queue.ts";
+import { CALLING, FINISHED, estimateWait, hoursLabel, isValidPhone, queueOrder, turnMinutes } from "@/lib/queue.ts";
 import type { StoreView } from "@/lib/data.ts";
 import { LIVE, isOpenNow, addWaiting, findByTicket, getMyTicket, guestCancel, guestDefer, isClosedToday, setMyTicket, useDemo, useNow } from "@/lib/data.ts";
 import { QrImage } from "@/components/QrImage.tsx";
@@ -60,10 +60,45 @@ export default function GuestPage() {
         {w ? (
           <Ticket s={s} id={w.id} onDone={() => go(null)} />
         ) : (
-          <JoinForm s={s} onJoined={(id) => go(id)} />
+          <div className="stack">
+            <QueueNow s={s} />
+            <JoinForm s={s} onJoined={(id) => go(id)} />
+          </div>
         )}
       </div>
     </div>
+  );
+}
+
+/** QR을 찍자마자 보이는 지금 대기 현황(접수 전) */
+function QueueNow({ s }: { s: StoreView }) {
+  useNow(15000);
+  const order = queueOrder(s.waitings);
+  const calling = s.waitings.filter((w) => CALLING.includes(w.status)).sort((a, b) => (b.calledAt ?? 0) - (a.calledAt ?? 0));
+  const est = (order.length + (calling.length ? 1 : 0)) * turnMinutes(s.waitings, s.settings).minutes;
+  return (
+    <section className="card queue-now" aria-label="지금 대기 현황">
+      <div className="queue-now-grid">
+        <div>
+          <span className="sub small">지금 대기</span>
+          <b className="num">{order.length}팀</b>
+        </div>
+        <div>
+          <span className="sub small">지금 접수하면</span>
+          <b className="num">{order.length ? `약 ${est}분` : "바로"}</b>
+        </div>
+        <div>
+          <span className="sub small">입장 중</span>
+          <b className="num brand">{calling.length ? calling.slice(0, 2).map((w) => w.number).join("·") + "번" : "—"}</b>
+        </div>
+      </div>
+      {order.length > 0 && (
+        <p className="sub small num" style={{ marginTop: 10 }}>
+          대기순: {order.slice(0, 8).map((w) => `${w.number}번`).join(" · ")}
+          {order.length > 8 ? ` 외 ${order.length - 8}팀` : ""}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -146,7 +181,7 @@ function JoinForm({ s, onJoined }: { s: StoreView; onJoined: (id: string) => voi
           <span>
             (필수) 개인정보 처리 안내를 확인했어요
             <br />
-            <span className="sub small">수집: 휴대폰 번호·인원 / 목적: 대기 순서 안내·호출 / 보관: 대기 종료 후 매장 정책에 따라 파기</span>
+            <span className="sub small">수집: 휴대폰 번호·인원 / 목적: 대기 순서 안내·호출·매장 연락 / 보관: 대기 종료 30일 후 자동 삭제</span>
           </span>
         </label>
         {err.privacy && <span className="err">{err.privacy}</span>}
@@ -161,7 +196,7 @@ function JoinForm({ s, onJoined }: { s: StoreView; onJoined: (id: string) => voi
       </div>
       {err.form && <p className="notice small"><Icon name="alert" />{err.form}</p>}
       <button className="btn primary block" onClick={submit} disabled={busy}>{busy ? "접수 중…" : "대기 접수하기"}</button>
-      <p className="sub small">{LIVE ? "번호는 대기 안내에만 쓰고, 직원 화면에는 가운데를 가린 번호만 보여요." : "체험 화면이라 실제로 문자가 가지 않고, 번호는 가려진 형태로만 이 브라우저에 저장돼요."}</p>
+      <p className="sub small">{LIVE ? "번호는 대기 안내와 호출 연락에만 써요. 매장 직원이 필요할 때 전화할 수 있어요." : "체험 화면이라 실제로 문자가 가지 않고, 번호는 이 브라우저에만 저장돼요."}</p>
     </section>
   );
 }
