@@ -15,9 +15,15 @@ export interface StoreDoc {
   settings: StoreSettings;
   nextNumber: number;
   day: string; // 번호가 매겨진 날(KST)
+  session?: string; // 24시간 영업 매장의 현재 번호 묶음(번호 다시 시작할 때만 바뀜)
   ownerUid: string;
   members: Record<string, "MANAGER" | "STAFF">;
   createdAt: number;
+}
+
+/** 지금 다루는 대기 묶음: 24시간 매장은 session, 일반 매장은 오늘 날짜(KST) */
+export function queueScope(store: Pick<StoreDoc, "settings" | "session">, now: number): { field: "session" | "day"; value: string } {
+  return store.settings.open24h && store.session ? { field: "session", value: store.session } : { field: "day", value: kstDay(now) };
 }
 
 /** 한국 시간 기준 날짜 */
@@ -55,7 +61,7 @@ export function planJoin(
   today: (Waiting & { phoneHash?: string })[],
   input: JoinInput & { phoneHash: string; ticket: string; storeId: string },
   now: number
-): { ok: true; waiting: Waiting & { phoneHash: string; day: string }; store: StoreDoc } | { ok: false; reason: JoinError; existing?: Waiting } {
+): { ok: true; waiting: Waiting & { phoneHash: string; day: string; session: string }; store: StoreDoc } | { ok: false; reason: JoinError; existing?: Waiting } {
   const day = kstDay(now);
   if (!Number.isInteger(input.party) || input.party < 1 || input.party > 20) return { ok: false, reason: "INVALID" };
   if (input.source === "QR") {
@@ -68,7 +74,9 @@ export function planJoin(
     const dup = today.find((w) => !FINISHED.includes(w.status) && w.phoneHash === input.phoneHash);
     if (dup) return { ok: false, reason: "DUPLICATE", existing: dup };
   }
-  const number = store.day === day ? store.nextNumber : 1;
+  const scope = queueScope(store, now);
+  // 24시간 매장은 날짜가 바뀌어도 번호를 이어 간다(직원이 '번호 다시 시작'을 누를 때만 1번)
+  const number = scope.field === "session" || store.day === day ? store.nextNumber : 1;
   const m = maskPhone(input.phone || "00000000000");
   const order = queueOrder(today);
   const waiting = {
@@ -92,6 +100,7 @@ export function planJoin(
     ...(input.source === "QR" ? { privacyAgreedAt: now } : {}),
     events: [{ from: null, to: "WAITING" as const, at: now, by: input.source === "QR" ? ("GUEST" as const) : ("STAFF" as const) }],
     day,
+    session: scope.value,
   };
   return { ok: true, waiting, store: { ...store, nextNumber: number + 1, day } };
 }

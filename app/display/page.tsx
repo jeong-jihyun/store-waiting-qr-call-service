@@ -1,5 +1,5 @@
 "use client";
-import { CALLING, DEFAULT_MEDIA, queueOrder, turnMinutes } from "@/lib/queue.ts";
+import { CALLING, DEFAULT_MEDIA, hoursLabel, queueOrder, turnMinutes } from "@/lib/queue.ts";
 import { useEffect, useRef, useState } from "react";
 import { MediaStage } from "@/components/MediaStage.tsx";
 import { heartbeat, isOpenNow, useDemo, useNow } from "@/lib/data.ts";
@@ -84,7 +84,7 @@ export default function DisplayPage() {
             지금 접수하면 약 {newWait}분(추정)
           </p>
           <p className="tv-foot" style={{ textAlign: "left", marginTop: 20 }}>
-            {s.settings.accept === "OPEN" && !isOpenNow(s.settings) ? `접수 시간 ${s.settings.openTime}~${s.settings.closeTime}` : s.settings.accept === "OPEN" ? "입구 QR을 찍어 접수하세요" : s.settings.accept === "PAUSED" ? "잠시 접수를 멈췄어요" : "오늘 접수가 마감됐어요"}
+            {s.settings.accept === "OPEN" && !isOpenNow(s.settings) ? `접수 시간 ${hoursLabel(s.settings)}` : s.settings.accept === "OPEN" ? "입구 QR을 찍어 접수하세요" : s.settings.accept === "PAUSED" ? "잠시 접수를 멈췄어요" : "오늘 접수가 마감됐어요"}
           </p>
         </section>
       </div>

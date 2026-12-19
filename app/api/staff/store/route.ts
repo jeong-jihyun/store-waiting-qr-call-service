@@ -2,7 +2,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { HttpError, audit, db, handle, json, memberRole, rebuildBoard, requireUser, storeRef, storeTx, token, waitingsCol } from "@/lib/server/admin.ts";
 import { DEFAULT_SETTINGS, FINISHED, StoreSettings, queueOrder, cleanMedia } from "@/lib/queue.ts";
-import { StoreDoc, kstDay } from "@/lib/server/ops.ts";
+import { StoreDoc, kstDay, queueScope } from "@/lib/server/ops.ts";
 
 const NUM_KEYS = ["maxQueue", "notifyAhead", "responseMinutes", "deferLimit", "deferSteps", "defaultTurnMinutes"] as const;
 
@@ -14,6 +14,7 @@ function cleanSettings(cur: StoreSettings, p: Partial<StoreSettings>): StoreSett
   for (const k of NUM_KEYS) if (typeof p[k] === "number" && Number.isFinite(p[k])) out[k] = Math.max(0, Math.min(200, Math.round(p[k]!)));
   if (p.accept && ["OPEN", "PAUSED", "CLOSED"].includes(p.accept)) out.accept = p.accept;
   if (p.media !== undefined) out.media = cleanMedia(p.media, cur.media);
+  if (typeof p.open24h === "boolean") out.open24h = p.open24h;
   if (Array.isArray(p.closedDays)) out.closedDays = [...new Set(p.closedDays.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
   return out;
 }
@@ -53,7 +54,11 @@ export async function POST(req: Request) {
         const st = await requireManager(storeId, user.uid);
         const before = { ...DEFAULT_SETTINGS, ...st.settings };
         const after = cleanSettings(before, b.settings ?? {});
-        await rebuildBoard(storeId, after);
+        if (after.open24h && !before.open24h) {
+          // 24시간으로 바꾸면 지금 남은 대기를 새 묶음으로 옮겨 이어 간다
+          const session = `s${now}`;
+          await storeTx(storeId, ({ store, today }) => ({ list: today.map((w) => ({ ...w, session })), store: { ...store, settings: after, session }, result: null }));
+        } else await rebuildBoard(storeId, after);
         const changed = (Object.keys(after) as (keyof StoreSettings)[]).filter((k) => JSON.stringify(after[k]) !== JSON.stringify(before[k]));
         if (changed.length) await audit(storeId, user, "설정 변경", changed.map((k) => `${k}: ${JSON.stringify(before[k])}→${JSON.stringify(after[k])}`).join(", "));
         return json({ ok: true });
@@ -61,7 +66,8 @@ export async function POST(req: Request) {
       case "delete": {
         const st = await requireManager(storeId, user.uid);
         if (st.ownerUid !== user.uid) throw new HttpError(403, "매장을 만든 사람만 삭제할 수 있어요.");
-        const active = await waitingsCol(storeId).where("day", "==", kstDay(now)).get();
+        const scope = queueScope(st, now);
+        const active = await waitingsCol(storeId).where(scope.field, "==", scope.value).get();
         if (active.docs.some((d) => !FINISHED.includes(d.data().status))) throw new HttpError(409, "진행 중인 대기가 있어 삭제할 수 없어요.");
         await db().recursiveDelete(storeRef(storeId));
         return json({ ok: true });
@@ -138,8 +144,10 @@ export async function POST(req: Request) {
         await requireManager(storeId, user.uid);
         await storeTx(storeId, ({ store, today }) => {
           if (today.some((w) => !FINISHED.includes(w.status))) throw new HttpError(409, "진행 중인 대기가 있어 번호를 다시 시작할 수 없어요.");
-          return { store: { ...store, nextNumber: 1 }, result: null };
+          // 24시간 매장은 새 번호 묶음을 시작(끝난 대기는 목록에서 빠지고 기록에는 남음)
+          return { store: { ...store, nextNumber: 1, ...(store.settings.open24h ? { session: `s${now}` } : {}) }, result: null };
         });
+        await rebuildBoard(storeId);
         await audit(storeId, user, "번호 다시 시작");
         return json({ ok: true });
       }

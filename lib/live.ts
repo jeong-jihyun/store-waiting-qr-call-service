@@ -9,7 +9,7 @@ import { Unsubscribe, addDoc, collection, deleteDoc, doc, limit, onSnapshot, ord
 import { LIVE, fbAuth, fbDb } from "./firebase/client.ts";
 import { DEFAULT_SETTINGS, StoreSettings, Waiting } from "./queue.ts";
 import type { Board, StoreDoc } from "./server/ops.ts";
-import { kstDay } from "./server/ops.ts";
+import { kstDay, queueScope } from "./server/ops.ts";
 import type { DemoState, Device, ErrorKind, ErrorLog, NoticeLog, Staff, StoreView } from "./demoStore.ts";
 
 const ACTIVE_KEY = "nextcall-active-store";
@@ -97,7 +97,7 @@ async function api<T = Record<string, unknown>>(path: string, body: unknown, nee
 // ---------- 직원 화면 실시간 상태 ----------
 let staffState: DemoState | null = null;
 let storeDocs: { id: string; doc: StoreDoc }[] = [];
-const perStore = new Map<string, { unsubs: Unsubscribe[]; waitings: Waiting[]; staff: Staff[]; devices: Device[]; errors: ErrorLog[]; notices: NoticeLog[] }>();
+const perStore = new Map<string, { scope: string; unsubs: Unsubscribe[]; waitings: Waiting[]; staff: Staff[]; devices: Device[]; errors: ErrorLog[]; notices: NoticeLog[] }>();
 let storesUnsub: Unsubscribe | null = null;
 let storesLoaded = false;
 let watchedDay = "";
@@ -113,7 +113,7 @@ function rebuild() {
   const stores = storeDocs.map(({ id, doc: d }) => ({
     id,
     settings: { ...DEFAULT_SETTINGS, ...d.settings },
-    nextNumber: d.day === kstDay(Date.now()) ? d.nextNumber : 1,
+    nextNumber: d.settings?.open24h || d.day === kstDay(Date.now()) ? d.nextNumber : 1,
     createdAt: d.createdAt,
   }));
   const all = [...perStore.values()];
@@ -130,13 +130,18 @@ function rebuild() {
   emit();
 }
 
-function watchStore(id: string) {
+function scopeOf(d: StoreDoc) {
+  return queueScope({ settings: { ...DEFAULT_SETTINGS, ...d.settings }, session: d.session }, Date.now());
+}
+
+function watchStore(id: string, d: StoreDoc) {
   const db = fbDb();
-  const entry = { unsubs: [] as Unsubscribe[], waitings: [] as Waiting[], staff: [] as Staff[], devices: [] as Device[], errors: [] as ErrorLog[], notices: [] as NoticeLog[] };
+  const sc = scopeOf(d);
+  const entry = { scope: `${sc.field}:${sc.value}`, unsubs: [] as Unsubscribe[], waitings: [] as Waiting[], staff: [] as Staff[], devices: [] as Device[], errors: [] as ErrorLog[], notices: [] as NoticeLog[] };
   perStore.set(id, entry);
   const base = doc(db, "stores", id);
   entry.unsubs.push(
-    onSnapshot(query(collection(base, "waitings"), where("day", "==", kstDay(Date.now()))), (s) => {
+    onSnapshot(query(collection(base, "waitings"), where(sc.field, "==", sc.value)), (s) => {
       entry.waitings = s.docs.map((d) => ({ ...(d.data() as Waiting), id: d.id, storeId: id }));
       rebuild();
     }),
@@ -175,7 +180,13 @@ function startStaff() {
   storesUnsub = onSnapshot(query(collection(fbDb(), "stores"), where(`members.${u.uid}`, "in", ["MANAGER", "STAFF"])), (s) => {
     storeDocs = s.docs.map((d) => ({ id: d.id, doc: d.data() as StoreDoc }));
     const ids = new Set(storeDocs.map((x) => x.id));
-    for (const id of ids) if (!perStore.has(id)) watchStore(id);
+    for (const { id, doc: d } of storeDocs) {
+      const sc = scopeOf(d);
+      const cur = perStore.get(id);
+      // 24시간 켜기·번호 다시 시작으로 대기 묶음이 바뀌면 다시 구독
+      if (cur && cur.scope !== `${sc.field}:${sc.value}`) (cur.unsubs.forEach((x) => x()), perStore.delete(id));
+      if (!perStore.has(id)) watchStore(id, d);
+    }
     for (const [id, p] of perStore) if (!ids.has(id)) (p.unsubs.forEach((x) => x()), perStore.delete(id));
     storesLoaded = true;
     rebuild();

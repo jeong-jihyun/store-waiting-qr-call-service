@@ -70,3 +70,18 @@ test("접수 시간 밖이면 QR 접수 막기(직원 등록은 허용)", () => 
   const staff = planJoin({ ...store(), day: kstDay(late) }, [], { ...input("", "B"), source: "STAFF" }, late);
   assert.ok(staff.ok);
 });
+
+import { queueScope } from "../lib/server/ops.ts";
+test("24시간 영업: 접수 시간 제한 없음, 날이 바뀌어도 번호·대기 묶음 유지", () => {
+  const base = store();
+  const s24: StoreDoc = { ...base, settings: { ...base.settings, open24h: true, openTime: "11:00", closeTime: "12:00" }, session: "s1", day: "2000-01-01", nextNumber: 57 };
+  const r = planJoin(s24, [], input("01011112222", "A"), NOW);
+  assert.ok(r.ok, "시간 밖이어도 접수됨");
+  if (r.ok) {
+    assert.equal(r.waiting.number, 57, "날짜가 달라도 번호를 이어 감");
+    assert.equal(r.waiting.session, "s1");
+    assert.equal(r.waiting.day, kstDay(NOW), "기록용 날짜는 실제 날짜");
+  }
+  assert.deepEqual(queueScope(s24, NOW), { field: "session", value: "s1" });
+  assert.deepEqual(queueScope(base, NOW), { field: "day", value: kstDay(NOW) });
+});

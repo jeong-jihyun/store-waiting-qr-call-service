@@ -101,6 +101,7 @@ export interface StoreSettings {
   accept: AcceptMode;
   closedDays: number[]; // 정기 휴무 요일(0=일)
   media?: TvMedia; // TV 화면에 틀 영상·사진·방송
+  open24h?: boolean; // 24시간 영업: 접수 시간 제한 없음, 번호는 직원이 '번호 다시 시작'을 눌러야만 1번부터
 }
 
 /** TV 화면 영상: 영상 위 하단 자막으로 대기순·호출이 계속 보임 */
@@ -312,7 +313,13 @@ export function hourly(list: Waiting[]) {
 }
 
 /** 접수 시간 안인지(분 단위). 종료가 시작보다 이르면 자정을 넘기는 영업으로 본다 */
+/** 화면에 보여 줄 접수 시간 */
+export function hoursLabel(settings: StoreSettings) {
+  return settings.open24h ? "24시간" : `${settings.openTime}~${settings.closeTime}`;
+}
+
 export function withinHours(settings: StoreSettings, minutesOfDay: number) {
+  if (settings.open24h) return true;
   const toMin = (t: string) => {
     const [h, m] = t.split(":").map(Number);
     return h * 60 + m;

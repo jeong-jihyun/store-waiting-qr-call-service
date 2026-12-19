@@ -2,6 +2,7 @@
 // 매장 입구에 붙이는 접수용 QR 포스터(인쇄용)
 import { useEffect, useState } from "react";
 import { useDemo } from "@/lib/data.ts";
+import { hoursLabel } from "@/lib/queue.ts";
 import { QrImage } from "@/components/QrImage.tsx";
 import { Loading, Logo } from "@/components/ui.tsx";
 
@@ -27,7 +28,7 @@ export default function PosterPage() {
           <li><b>2</b>인원·번호 입력하고 접수</li>
           <li><b>3</b>차례가 되면 알림으로 호출</li>
         </ol>
-        <p className="poster-foot">접수 시간 {s.settings.openTime}~{s.settings.closeTime} · 호출 후 {s.settings.responseMinutes}분 안에 입구로 와 주세요</p>
+        <p className="poster-foot">접수 시간 {hoursLabel(s.settings)} · 호출 후 {s.settings.responseMinutes}분 안에 입구로 와 주세요</p>
         <p className="poster-url">{url}</p>
       </div>
       <div className="poster-actions">

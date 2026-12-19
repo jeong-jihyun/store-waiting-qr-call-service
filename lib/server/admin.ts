@@ -5,7 +5,7 @@ import { getAuth } from "firebase-admin/auth";
 import { Firestore, getFirestore } from "firebase-admin/firestore";
 import type { StoreSettings, Waiting } from "../queue.ts";
 import { DEFAULT_SETTINGS } from "../queue.ts";
-import { Board, StoreDoc, buildBoard, kstDay, settle } from "./ops.ts";
+import { Board, StoreDoc, buildBoard, queueScope, settle } from "./ops.ts";
 import { planNotices } from "./notify-plan.ts";
 import { randomBytes } from "node:crypto";
 
@@ -73,7 +73,8 @@ export async function storeTx<T>(
     if (!sSnap.exists) throw new HttpError(404, "매장을 찾을 수 없어요.");
     const store = sSnap.data() as StoreDoc;
     store.settings = { ...DEFAULT_SETTINGS, ...store.settings };
-    const q = await tx.get(waitingsCol(storeId).where("day", "==", kstDay(now)));
+    const scope = queueScope(store, now);
+    const q = await tx.get(waitingsCol(storeId).where(scope.field, "==", scope.value));
     const today = q.docs.map((d) => ({ ...(d.data() as Waiting), id: d.id })) as Today;
     const out = fn({ store, today, now });
     const nextStore = out.store ?? store;

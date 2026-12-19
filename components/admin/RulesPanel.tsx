@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { StoreSettings } from "@/lib/queue.ts";
-import { LIVE, resetDemo, saveSettings, useDemo } from "@/lib/data.ts";
+import { LIVE, resetDemo, resetNumbering, saveSettings, useDemo } from "@/lib/data.ts";
 import { Loading, Sheet, attempt, toast } from "@/components/ui.tsx";
 
 type NumKey = "maxQueue" | "notifyAhead" | "responseMinutes" | "deferLimit" | "deferSteps";
@@ -24,7 +24,7 @@ export function RulesPanel() {
 
   const save = () => {
     if (!form.storeName.trim()) return toast("매장 이름을 입력해 주세요");
-    if (form.openTime >= form.closeTime) return toast("접수 종료 시각이 시작보다 늦어야 해요");
+    if (!form.open24h && form.openTime >= form.closeTime) return toast("접수 종료 시각이 시작보다 늦어야 해요");
     // 이 칸에서 고치는 항목만 보낸다(접수 열기/중지·TV 영상은 다른 칸에서 바뀌므로 덮어쓰지 않음)
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { accept, media, ...rules } = form;
@@ -44,6 +44,19 @@ export function RulesPanel() {
             <label htmlFor="sn">매장 이름</label>
             <input id="sn" className="input" maxLength={30} value={form.storeName} onChange={(e) => setForm({ ...form, storeName: e.target.value })} />
           </div>
+          <label className="check" style={{ padding: "10px 12px", border: "1px solid var(--border)", borderRadius: 12, background: form.open24h ? "var(--brand-bg)" : undefined }}>
+            <input type="checkbox" checked={!!form.open24h} onChange={(e) => setForm({ ...form, open24h: e.target.checked })} />
+            <span>
+              <b>24시간 영업</b>
+              <br />
+              <span className="sub small">언제든 QR 접수를 받아요. 대기번호는 자정에 초기화되지 않고, 아래 &apos;번호 다시 시작&apos;을 누를 때만 1번부터 시작해요.</span>
+            </span>
+          </label>
+          {form.open24h ? (
+            <button type="button" className="btn" style={{ whiteSpace: "normal" }} onClick={() => attempt(() => resetNumbering(s.storeId), "다음 손님은 1번이에요")}>
+              번호 다시 시작 (지금 다음 {s.store.nextNumber}번)
+            </button>
+          ) : (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
             <div className="field">
               <label htmlFor="ot">접수 시작</label>
@@ -54,6 +67,7 @@ export function RulesPanel() {
               <input id="ct" type="time" className="input" value={form.closeTime} onChange={(e) => setForm({ ...form, closeTime: e.target.value })} />
             </div>
           </div>
+          )}
           <div className="field">
             <label>정기 휴무</label>
             <div className="days">

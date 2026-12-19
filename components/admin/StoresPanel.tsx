@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { QUEUED } from "@/lib/queue.ts";
+import { QUEUED, hoursLabel } from "@/lib/queue.ts";
 import { addStore, deleteStore, isClosedToday, selectStore, useDemo } from "@/lib/data.ts";
 import { Sheet, attempt, toast } from "@/components/ui.tsx";
 import { QrImage } from "@/components/QrImage.tsx";
@@ -33,7 +33,7 @@ export function StoresPanel() {
                 <div className="body" onClick={() => selectStore(st.id)} role="button" tabIndex={0}>
                   <div className="title ellipsis">{st.settings.storeName}</div>
                   <div className="sub small ellipsis num">
-                    {st.settings.openTime}~{st.settings.closeTime} · 대기 {queued}팀 · 다음 {st.nextNumber}번
+                    {hoursLabel(st.settings)} · 대기 {queued}팀 · 다음 {st.nextNumber}번
                   </div>
                 </div>
                 <div className="actions">
