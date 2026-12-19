@@ -9,11 +9,13 @@ import { StoresPanel } from "@/components/admin/StoresPanel.tsx";
 import { PeoplePanel } from "@/components/admin/PeoplePanel.tsx";
 import { IncidentPanel } from "@/components/admin/IncidentPanel.tsx";
 import { DashboardPanel } from "@/components/admin/DashboardPanel.tsx";
+import { MediaPanel } from "@/components/admin/MediaPanel.tsx";
 
 const TABS = [
   { key: "dash", label: "대시보드" },
   { key: "biz", label: "영업" },
   { key: "records", label: "오늘 기록" },
+  { key: "tv", label: "TV 화면" },
   { key: "stores", label: "매장" },
   { key: "people", label: "직원·기기" },
   { key: "incident", label: "장애 대응" },
@@ -59,6 +61,7 @@ export default function AdminPage() {
         </div>
       )}
       {tab === "records" && <RecordsPanel />}
+      {tab === "tv" && <MediaPanel key={s.storeId} />}
       {tab === "stores" && <StoresPanel />}
       {tab === "people" && <PeoplePanel />}
       {tab === "incident" && <IncidentPanel />}

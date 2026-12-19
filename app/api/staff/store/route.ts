@@ -1,7 +1,7 @@
 // 매장·직원 관리(관리자): 매장 만들기·설정·삭제, 직원 초대·중지, 초대 코드로 합류, 비상 조치
 import { FieldValue } from "firebase-admin/firestore";
 import { HttpError, audit, db, handle, json, memberRole, rebuildBoard, requireUser, storeRef, storeTx, token, waitingsCol } from "@/lib/server/admin.ts";
-import { DEFAULT_SETTINGS, FINISHED, StoreSettings, queueOrder } from "@/lib/queue.ts";
+import { DEFAULT_SETTINGS, FINISHED, StoreSettings, queueOrder, cleanMedia } from "@/lib/queue.ts";
 import { StoreDoc, kstDay } from "@/lib/server/ops.ts";
 
 const NUM_KEYS = ["maxQueue", "notifyAhead", "responseMinutes", "deferLimit", "deferSteps", "defaultTurnMinutes"] as const;
@@ -13,6 +13,7 @@ function cleanSettings(cur: StoreSettings, p: Partial<StoreSettings>): StoreSett
   for (const k of ["openTime", "closeTime"] as const) if (typeof p[k] === "string" && /^\d{2}:\d{2}$/.test(p[k]!)) out[k] = p[k]!;
   for (const k of NUM_KEYS) if (typeof p[k] === "number" && Number.isFinite(p[k])) out[k] = Math.max(0, Math.min(200, Math.round(p[k]!)));
   if (p.accept && ["OPEN", "PAUSED", "CLOSED"].includes(p.accept)) out.accept = p.accept;
+  if (p.media !== undefined) out.media = cleanMedia(p.media, cur.media);
   if (Array.isArray(p.closedDays)) out.closedDays = [...new Set(p.closedDays.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
   return out;
 }

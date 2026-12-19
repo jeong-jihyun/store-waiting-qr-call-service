@@ -1,6 +1,7 @@
 "use client";
-import { CALLING, queueOrder, turnMinutes } from "@/lib/queue.ts";
-import { useEffect } from "react";
+import { CALLING, DEFAULT_MEDIA, queueOrder, turnMinutes } from "@/lib/queue.ts";
+import { useEffect, useRef, useState } from "react";
+import { MediaStage } from "@/components/MediaStage.tsx";
 import { heartbeat, isOpenNow, useDemo, useNow } from "@/lib/data.ts";
 import { Logo, hm } from "@/components/ui.tsx";
 
@@ -20,6 +21,33 @@ export default function DisplayPage() {
   const order = queueOrder(s.waitings);
   const soon = order.slice(0, s.settings.notifyAhead);
   const newWait = (order.length + (calling.length ? 1 : 0)) * turnMinutes(s.waitings, s.settings).minutes;
+  const media = { ...DEFAULT_MEDIA, ...s.settings.media };
+  const tickerItems = order.map((w, i) => ({ id: w.id, text: `${w.number}번 ${w.party}명`, rank: i + 1 }));
+
+  if (media.mode !== "NONE") {
+    return (
+      <main className="tv tv-media">
+        <div className="tv-stage">
+          <MediaStage media={media} />
+          <div className="tv-corner">
+            <b className="ellipsis">{s.settings.storeName}</b>
+            <span className="num">{hm(now)}</span>
+          </div>
+          {media.popup && <CallPopup calling={calling.map((w) => ({ id: w.id, number: w.number, at: w.calledAt ?? 0 }))} />}
+        </div>
+        <div className="tv-bar">
+          <div className={`tv-bar-call ${calling.some((w) => now - (w.calledAt ?? 0) < 60000) ? "fresh" : ""}`}>
+            <span className="tv-bar-label">입장</span>
+            <b className="num">{calling.length ? calling.slice(0, 3).map((w) => `${w.number}번`).join(" · ") : "—"}</b>
+          </div>
+          <div className="tv-bar-main">
+            <span className="tv-bar-label">대기 {order.length}팀{order.length ? ` · 약 ${newWait}분` : ""}</span>
+            <Ticker items={tickerItems} />
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="tv">
@@ -60,7 +88,7 @@ export default function DisplayPage() {
           </p>
         </section>
       </div>
-      <Ticker items={order.map((w, i) => ({ id: w.id, text: `${w.number}번 ${w.party}명`, rank: i + 1 }))} />
+      <Ticker items={tickerItems} />
       <p className="tv-foot">호출 후 {s.settings.responseMinutes}분 안에 입구로 와 주세요 · 줄 서지 말고 휴대폰으로 기다리세요</p>
     </main>
   );
@@ -80,6 +108,38 @@ function Ticker({ items }: { items: { id: string; text: string; rank: number }[]
       <div className="ticker-track move" style={{ ["--dur" as string]: `${Math.max(18, items.length * 4)}s` }} aria-hidden>
         <span style={{ display: "inline-flex", gap: 48, paddingLeft: 48 }}>{row}</span>
         <span style={{ display: "inline-flex", gap: 48, paddingLeft: 48 }}>{row}</span>
+      </div>
+    </div>
+  );
+}
+
+/** 새로 호출된 번호를 영상 위에 몇 초 크게 띄움(처음 화면을 열 때 이미 호출 중인 번호는 띄우지 않음) */
+function CallPopup({ calling }: { calling: { id: string; number: number; at: number }[] }) {
+  const seen = useRef<Map<string, number> | null>(null);
+  const [show, setShow] = useState<number[]>([]);
+  const key = calling.map((c) => `${c.id}:${c.at}`).join(",");
+  useEffect(() => {
+    if (!seen.current) {
+      seen.current = new Map(calling.map((c) => [c.id, c.at]));
+      return;
+    }
+    const fresh = calling.filter((c) => seen.current!.get(c.id) !== c.at && Date.now() - c.at < 60000);
+    calling.forEach((c) => seen.current!.set(c.id, c.at));
+    if (!fresh.length) return;
+    setShow(fresh.map((c) => c.number));
+    const t = setTimeout(() => setShow([]), 8000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  if (!show.length) return null;
+  return (
+    <div className="tv-popup" role="alert">
+      <div className="tv-popup-box">
+        <p className="tv-label">지금 입장해 주세요</p>
+        <p className="tv-num num">
+          {show.join(" · ")}
+          <small>번</small>
+        </p>
       </div>
     </div>
   );

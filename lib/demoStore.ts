@@ -4,6 +4,7 @@
 //   stores/{storeId}, stores/{storeId}/waitings, staff, devices, errorLogs 구조와 1:1로 맞춘다.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
+  cleanMedia,
   DEFAULT_SETTINGS,
   Status,
   StoreSettings,
@@ -391,7 +392,10 @@ export function guestDefer(id: string) {
 
 // ---- 매장 관리 ----
 export function saveSettings(patch: Partial<StoreSettings>, storeId = currentStoreId()) {
-  update((s) => ({ ...s, stores: s.stores.map((x) => (x.id === storeId ? { ...x, settings: { ...x.settings, ...patch } } : x)) }));
+  update((s) => ({
+    ...s,
+    stores: s.stores.map((x) => (x.id === storeId ? { ...x, settings: { ...x.settings, ...patch, ...(patch.media ? { media: cleanMedia(patch.media, x.settings.media) } : {}) } } : x)),
+  }));
 }
 export function selectStore(id: string) {
   update((s) => ({ ...s, activeStoreId: id }));

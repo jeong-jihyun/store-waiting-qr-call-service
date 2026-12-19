@@ -128,3 +128,27 @@ export const resetDemo = () => demo.resetDemo();
 export type { RecordRow, AuditRow } from "./live.ts";
 export const fetchRecords = (storeId: string, from: string, to: string, audit = false) => live.records(storeId, from, to, audit);
 export const retryNotice = (logId: string, storeId: string) => (LIVE ? live.retryNotice(storeId, logId) : Promise.resolve());
+
+// ---------- TV 영상·사진 ----------
+/** 영상·사진 파일 올리기(실서비스만). 끝나면 공개 주소를 돌려준다 */
+export async function uploadMedia(file: File, storeId: string, onProgress?: (pct: number) => void): Promise<string> {
+  if (!LIVE) throw new Error("체험판에서는 파일을 올릴 수 없어요. 주소로 추가해 주세요.");
+  const { upload } = await import("@vercel/blob/client");
+  const token = await live.idToken();
+  const safe = file.name.replace(/[^\w.\-]+/g, "_").slice(-60) || "file";
+  const r = await upload(`media/${storeId}/${safe}`, file, {
+    access: "public",
+    handleUploadUrl: "/api/staff/media",
+    clientPayload: JSON.stringify({ storeId }),
+    headers: { authorization: `Bearer ${token}` },
+    multipart: file.size > 20 * 1024 * 1024,
+    onUploadProgress: (e) => onProgress?.(Math.round(e.percentage)),
+  });
+  return r.url;
+}
+/** 목록에서 뺀 파일 지우기(올린 파일만, 실패해도 목록은 정상) */
+export async function deleteMedia(url: string, storeId: string) {
+  if (!LIVE) return;
+  const token = await live.idToken();
+  await fetch("/api/staff/media/delete", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ storeId, url }) }).catch(() => {});
+}

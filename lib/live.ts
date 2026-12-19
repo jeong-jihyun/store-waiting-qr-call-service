@@ -70,6 +70,11 @@ export async function signInGoogle() {
   }
 }
 export const logout = () => signOut(fbAuth());
+export async function idToken() {
+  const u = fbAuth().currentUser;
+  if (!u) throw new Error("로그인이 필요해요.");
+  return u.getIdToken();
+}
 
 async function api<T = Record<string, unknown>>(path: string, body: unknown, needAuth = true): Promise<T> {
   const headers: Record<string, string> = { "content-type": "application/json" };
@@ -288,6 +293,7 @@ export const isPublicMissing = () => publicMissing;
 
 // ---------- 동작(서버 API · 기기/오류 기록) ----------
 export const live = {
+  idToken,
   selectStore(id: string) {
     try {
       localStorage.setItem(ACTIVE_KEY, id);

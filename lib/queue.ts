@@ -100,6 +100,61 @@ export interface StoreSettings {
   defaultTurnMinutes: number; // 기록이 부족할 때 팀당 예상 소요
   accept: AcceptMode;
   closedDays: number[]; // 정기 휴무 요일(0=일)
+  media?: TvMedia; // TV 화면에 틀 영상·사진·방송
+}
+
+/** TV 화면 영상: 영상 위 하단 자막으로 대기순·호출이 계속 보임 */
+export type MediaMode = "NONE" | "PLAYLIST" | "YOUTUBE" | "HDMI";
+export interface MediaItem {
+  id: string;
+  kind: "video" | "image";
+  url: string;
+  name: string;
+}
+export interface TvMedia {
+  mode: MediaMode;
+  items: MediaItem[]; // 영상 파일·사진을 순서대로 반복 재생
+  youtube: string; // 유튜브 영상 또는 재생목록 주소
+  slideSeconds: number; // 사진 한 장 보여 주는 시간
+  popup: boolean; // 호출 시 화면 가운데 큰 번호
+}
+export const DEFAULT_MEDIA: TvMedia = { mode: "NONE", items: [], youtube: "", slideSeconds: 8, popup: true };
+
+/** 유튜브 주소 → 넣어서 틀 주소(embed). 못 알아보면 null */
+export function youtubeEmbed(url: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(url.trim());
+  } catch {
+    return null;
+  }
+  if (!/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(u.hostname)) return null;
+  const list = u.searchParams.get("list");
+  let id = u.searchParams.get("v") ?? "";
+  if (u.hostname.endsWith("youtu.be")) id = u.pathname.slice(1);
+  const m = u.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]{6,})/);
+  if (m) id = m[1];
+  if (id && !/^[\w-]{6,20}$/.test(id)) id = "";
+  const q = "autoplay=1&mute=1&controls=0&rel=0&playsinline=1&loop=1";
+  if (list && /^[\w-]{10,64}$/.test(list)) return `https://www.youtube-nocookie.com/embed/videoseries?list=${list}&${q}`;
+  if (id) return `https://www.youtube-nocookie.com/embed/${id}?${q}&playlist=${id}`;
+  return null;
+}
+
+/** 저장 전에 TV 영상 설정 정리(서버·체험판 공통) */
+export function cleanMedia(p: unknown, cur: TvMedia = DEFAULT_MEDIA): TvMedia {
+  const m = (p ?? {}) as Partial<TvMedia>;
+  const out: TvMedia = { ...DEFAULT_MEDIA, ...cur };
+  if (m.mode && ["NONE", "PLAYLIST", "YOUTUBE", "HDMI"].includes(m.mode)) out.mode = m.mode;
+  if (Array.isArray(m.items))
+    out.items = m.items
+      .filter((x) => x && typeof x.url === "string" && /^https:\/\//.test(x.url) && (x.kind === "video" || x.kind === "image"))
+      .slice(0, 30)
+      .map((x) => ({ id: String(x.id || x.url).slice(0, 80), kind: x.kind, url: x.url.slice(0, 600), name: String(x.name || "").slice(0, 60) }));
+  if (typeof m.youtube === "string") out.youtube = m.youtube.trim().slice(0, 300);
+  if (typeof m.slideSeconds === "number" && Number.isFinite(m.slideSeconds)) out.slideSeconds = Math.max(3, Math.min(60, Math.round(m.slideSeconds)));
+  if (typeof m.popup === "boolean") out.popup = m.popup;
+  return out;
 }
 
 export const DEFAULT_SETTINGS: StoreSettings = {
