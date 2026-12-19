@@ -73,8 +73,8 @@ function googleErrorText(code: string) {
 /** 휴대폰·태블릿: 새 창(팝업) 대신 같은 화면에서 구글로 갔다가 돌아오기 — 팝업은 휴대폰에서 결과를 놓치기 쉬움 */
 const isMobile = () => typeof navigator !== "undefined" && (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)));
 export async function signInGoogle() {
+  // 계정 고르기는 구글 기본 동작에 맡김(계정 1개면 바로, 여러 개면 구글이 알아서 고르기 화면)
   const p = new GoogleAuthProvider();
-  p.setCustomParameters({ prompt: "select_account" });
   authError = "";
   if (isMobile()) return signInWithRedirect(fbAuth(), p);
   try {
