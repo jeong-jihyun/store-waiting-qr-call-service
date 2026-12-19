@@ -16,6 +16,7 @@ import {
   CALLING,
   QUEUED,
   FINISHED,
+  withinHours,
   RejoinAt,
   markOrderNotices,
   moveTo,
@@ -320,7 +321,7 @@ export interface NewWaitingInput {
   source: "QR" | "STAFF";
   notifyConsent: boolean;
 }
-export type AddResult = { ok: true; waiting: Waiting } | { ok: false; reason: "CLOSED" | "PAUSED" | "FULL" | "DUPLICATE" | "HOLIDAY"; waiting?: Waiting };
+export type AddResult = { ok: true; waiting: Waiting } | { ok: false; reason: "CLOSED" | "PAUSED" | "FULL" | "DUPLICATE" | "HOLIDAY" | "HOURS"; waiting?: Waiting };
 
 export function isClosedToday(settings: StoreSettings, now = new Date()) {
   return settings.closedDays.includes(now.getDay());
@@ -333,6 +334,8 @@ export function addWaiting(input: NewWaitingInput, storeId = currentStoreId()): 
   if (input.source === "QR") {
     if (isClosedToday(store.settings)) return { ok: false, reason: "HOLIDAY" };
     if (store.settings.accept !== "OPEN") return { ok: false, reason: store.settings.accept as "CLOSED" | "PAUSED" };
+    const d = new Date(Date.now() + 9 * 3600000);
+    if (!withinHours(store.settings, d.getUTCHours() * 60 + d.getUTCMinutes())) return { ok: false, reason: "HOURS" };
     if (mine.filter((w) => QUEUED.includes(w.status)).length >= store.settings.maxQueue) return { ok: false, reason: "FULL" };
   }
   const active = mine.filter((w) => [...QUEUED, ...CALLING].includes(w.status));

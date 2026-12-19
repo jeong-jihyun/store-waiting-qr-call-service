@@ -1,6 +1,6 @@
 // 매장·직원 관리(관리자): 매장 만들기·설정·삭제, 직원 초대·중지, 초대 코드로 합류, 비상 조치
 import { FieldValue } from "firebase-admin/firestore";
-import { HttpError, db, handle, json, memberRole, rebuildBoard, requireUser, storeRef, storeTx, token, waitingsCol } from "@/lib/server/admin.ts";
+import { HttpError, audit, db, handle, json, memberRole, rebuildBoard, requireUser, storeRef, storeTx, token, waitingsCol } from "@/lib/server/admin.ts";
 import { DEFAULT_SETTINGS, FINISHED, StoreSettings, queueOrder } from "@/lib/queue.ts";
 import { StoreDoc, kstDay } from "@/lib/server/ops.ts";
 
@@ -45,11 +45,16 @@ export async function POST(req: Request) {
         await ref.set(doc);
         await ref.collection("staff").doc(user.uid).set({ name: user.name || user.email, role: "MANAGER", active: true, uid: user.uid, inviteCode: "", createdAt: now });
         await rebuildBoard(ref.id);
+        await audit(ref.id, user, "매장 만들기", name);
         return json({ storeId: ref.id });
       }
       case "settings": {
         const st = await requireManager(storeId, user.uid);
-        await rebuildBoard(storeId, cleanSettings({ ...DEFAULT_SETTINGS, ...st.settings }, b.settings ?? {}));
+        const before = { ...DEFAULT_SETTINGS, ...st.settings };
+        const after = cleanSettings(before, b.settings ?? {});
+        await rebuildBoard(storeId, after);
+        const changed = (Object.keys(after) as (keyof StoreSettings)[]).filter((k) => JSON.stringify(after[k]) !== JSON.stringify(before[k]));
+        if (changed.length) await audit(storeId, user, "설정 변경", changed.map((k) => `${k}: ${JSON.stringify(before[k])}→${JSON.stringify(after[k])}`).join(", "));
         return json({ ok: true });
       }
       case "delete": {
@@ -68,6 +73,7 @@ export async function POST(req: Request) {
         const code = token(6);
         await db().collection("invites").doc(code).set({ storeId, role, name, createdAt: now });
         await storeRef(storeId).collection("staff").doc(code).set({ name, role, active: true, uid: "", inviteCode: code, createdAt: now });
+        await audit(storeId, user, "직원 초대", `${name}(${role === "MANAGER" ? "관리자" : "직원"})`);
         return json({ code });
       }
       case "joinByCode": {
@@ -82,6 +88,7 @@ export async function POST(req: Request) {
           tx.delete(inv.ref);
           return sid;
         });
+        await audit(r, user, "초대 코드로 합류", user.email);
         return json({ storeId: r });
       }
       case "staffActive": {
@@ -93,6 +100,7 @@ export async function POST(req: Request) {
         if (uid === user.uid) throw new HttpError(409, "본인은 중지할 수 없어요.");
         await ref.update({ active: !!b.active });
         if (uid) await storeRef(storeId).update({ [`members.${uid}`]: b.active ? role : FieldValue.delete() });
+        await audit(storeId, user, b.active ? "직원 다시 사용" : "직원 중지", String((s.data() as { name?: string }).name ?? ""));
         return json({ ok: true });
       }
       case "reissue": {
@@ -106,6 +114,7 @@ export async function POST(req: Request) {
         await db().collection("invites").doc(code).set({ storeId, role: d.role, name: d.name, createdAt: now });
         await storeRef(storeId).collection("staff").doc(code).set({ ...d, inviteCode: code, active: true, createdAt: now });
         await ref.delete();
+        await audit(storeId, user, "초대 코드 재발급", d.name);
         return json({ code });
       }
       case "repair": {
@@ -121,6 +130,7 @@ export async function POST(req: Request) {
             result: { reordered: order.length, duplicates: nums.length - new Set(nums).size },
           };
         });
+        await audit(storeId, user, "대기열 복구", `순서 ${r.reordered}팀 정리, 중복 번호 ${r.duplicates}건`);
         return json(r);
       }
       case "resetNumbering": {
@@ -129,11 +139,15 @@ export async function POST(req: Request) {
           if (today.some((w) => !FINISHED.includes(w.status))) throw new HttpError(409, "진행 중인 대기가 있어 번호를 다시 시작할 수 없어요.");
           return { store: { ...store, nextNumber: 1 }, result: null };
         });
+        await audit(storeId, user, "번호 다시 시작");
         return json({ ok: true });
       }
       case "pauseAll": {
         const snap = await db().collection("stores").where(`members.${user.uid}`, "==", "MANAGER").get();
-        for (const d of snap.docs) await rebuildBoard(d.id, { ...DEFAULT_SETTINGS, ...(d.data() as StoreDoc).settings, accept: "PAUSED" });
+        for (const d of snap.docs) {
+          await rebuildBoard(d.id, { ...DEFAULT_SETTINGS, ...(d.data() as StoreDoc).settings, accept: "PAUSED" });
+          await audit(d.id, user, "비상: 전체 접수 중지");
+        }
         return json({ count: snap.size });
       }
       default:

@@ -256,6 +256,18 @@ export function hourly(list: Waiting[]) {
     }));
 }
 
+/** 접수 시간 안인지(분 단위). 종료가 시작보다 이르면 자정을 넘기는 영업으로 본다 */
+export function withinHours(settings: StoreSettings, minutesOfDay: number) {
+  const toMin = (t: string) => {
+    const [h, m] = t.split(":").map(Number);
+    return h * 60 + m;
+  };
+  const o = toMin(settings.openTime);
+  const c = toMin(settings.closeTime);
+  if (o === c) return true;
+  return o < c ? minutesOfDay >= o && minutesOfDay < c : minutesOfDay >= o || minutesOfDay < c;
+}
+
 /** 스캔한 글자에서 대기표 토큰을 꺼낸다: URL(?t=), NC:토큰, 토큰만 모두 허용 */
 export function parseTicket(raw: string): string | null {
   const v = raw.trim();

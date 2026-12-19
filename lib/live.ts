@@ -13,6 +13,24 @@ import { kstDay } from "./server/ops.ts";
 import type { DemoState, Device, ErrorKind, ErrorLog, NoticeLog, Staff, StoreView } from "./demoStore.ts";
 
 const ACTIVE_KEY = "nextcall-active-store";
+export interface RecordRow {
+  id: string;
+  day: string;
+  number: number;
+  party: number;
+  status: Waiting["status"];
+  source: "QR" | "STAFF";
+  createdAt: number;
+  calledAt: number | null;
+  endedAt: number | null;
+  phoneMasked: string;
+}
+export interface AuditRow {
+  at: number;
+  name: string;
+  action: string;
+  detail: string;
+}
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const subscribe = (l: () => void) => {
@@ -287,11 +305,13 @@ export const live = {
       return { ok: true as const, ticket: r.ticket, number: r.number };
     } catch (e) {
       const d = (e as { data?: { error?: string } }).data;
-      if (d?.error && ["CLOSED", "PAUSED", "FULL", "HOLIDAY", "INVALID"].includes(d.error)) return { ok: false as const, reason: d.error as "CLOSED" };
+      if (d?.error && ["CLOSED", "PAUSED", "FULL", "HOLIDAY", "HOURS", "INVALID"].includes(d.error)) return { ok: false as const, reason: d.error as "CLOSED" };
       throw e;
     }
   },
   guestTicket: (storeId: string, ticket: string, action: "cancel" | "defer") => api("/api/public/ticket", { storeId, ticket, action }, false),
+  records: (storeId: string, from: string, to: string, audit: boolean) =>
+    api<{ rows: RecordRow[]; audit: AuditRow[] }>("/api/staff/records", { storeId, from, to, audit }),
   retryNotice: (storeId: string, logId: string) => api("/api/staff/notify", { storeId, logId }),
   action: (storeId: string, body: Record<string, unknown>) => api<{ number?: number }>("/api/staff/action", { storeId, ...body }),
   store: (body: Record<string, unknown>) => api<Record<string, unknown>>("/api/staff/store", body),

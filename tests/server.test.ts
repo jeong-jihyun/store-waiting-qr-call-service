@@ -63,3 +63,10 @@ test("알림 대상: 곧 차례·호출·재호출로 바뀐 손님만", () => {
   assert.deepEqual(planNotices([called], [re]).map((x) => x.kind), ["RECALL"]);
   assert.deepEqual(planNotices([soon], [soon]), []);
 });
+test("접수 시간 밖이면 QR 접수 막기(직원 등록은 허용)", () => {
+  const late = Date.UTC(2026, 11, 18, 13, 0); // 22:00 KST
+  const r = planJoin({ ...store(), day: kstDay(late) }, [], input("01011112222", "A"), late);
+  assert.equal(r.ok ? "" : r.reason, "HOURS");
+  const staff = planJoin({ ...store(), day: kstDay(late) }, [], { ...input("", "B"), source: "STAFF" }, late);
+  assert.ok(staff.ok);
+});

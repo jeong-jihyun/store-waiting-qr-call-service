@@ -5,6 +5,7 @@ import {
   FINISHED,
   QUEUED,
   applyAutoNotify,
+  withinHours,
   maskPhone,
   queueOrder,
   turnMinutes,
@@ -26,6 +27,10 @@ export function kstDay(now: number) {
 export function kstWeekday(now: number) {
   return new Date(now + 9 * 3600000).getUTCDay();
 }
+export function kstMinutes(now: number) {
+  const d = new Date(now + 9 * 3600000);
+  return d.getUTCHours() * 60 + d.getUTCMinutes();
+}
 
 export interface JoinInput {
   party: number;
@@ -34,7 +39,7 @@ export interface JoinInput {
   source: "QR" | "STAFF";
   notifyConsent: boolean;
 }
-export type JoinError = "CLOSED" | "PAUSED" | "FULL" | "DUPLICATE" | "HOLIDAY" | "INVALID";
+export type JoinError = "CLOSED" | "PAUSED" | "FULL" | "DUPLICATE" | "HOLIDAY" | "HOURS" | "INVALID";
 
 export async function sha256(text: string) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -56,6 +61,7 @@ export function planJoin(
   if (input.source === "QR") {
     if (store.settings.closedDays.includes(kstWeekday(now))) return { ok: false, reason: "HOLIDAY" };
     if (store.settings.accept !== "OPEN") return { ok: false, reason: store.settings.accept as "CLOSED" | "PAUSED" };
+    if (!withinHours(store.settings, kstMinutes(now))) return { ok: false, reason: "HOURS" };
     if (today.filter((w) => QUEUED.includes(w.status)).length >= store.settings.maxQueue) return { ok: false, reason: "FULL" };
   }
   if (input.phone) {
@@ -82,6 +88,8 @@ export function planJoin(
     recallCount: 0,
     deferCount: 0,
     notifyConsent: input.notifyConsent,
+    // 동의 기록: 개인정보 안내 확인 시각(손님 접수만)
+    ...(input.source === "QR" ? { privacyAgreedAt: now } : {}),
     events: [{ from: null, to: "WAITING" as const, at: now, by: input.source === "QR" ? ("GUEST" as const) : ("STAFF" as const) }],
     day,
   };

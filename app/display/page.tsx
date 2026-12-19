@@ -1,7 +1,7 @@
 "use client";
 import { CALLING, queueOrder, turnMinutes } from "@/lib/queue.ts";
 import { useEffect } from "react";
-import { heartbeat, useDemo, useNow } from "@/lib/data.ts";
+import { heartbeat, isOpenNow, useDemo, useNow } from "@/lib/data.ts";
 import { Logo, hm } from "@/components/ui.tsx";
 
 export default function DisplayPage() {
@@ -56,7 +56,7 @@ export default function DisplayPage() {
             지금 접수하면 약 {newWait}분(추정)
           </p>
           <p className="tv-foot" style={{ textAlign: "left", marginTop: 20 }}>
-            {s.settings.accept === "OPEN" ? "입구 QR을 찍어 접수하세요" : s.settings.accept === "PAUSED" ? "잠시 접수를 멈췄어요" : "오늘 접수가 마감됐어요"}
+            {s.settings.accept === "OPEN" && !isOpenNow(s.settings) ? `접수 시간 ${s.settings.openTime}~${s.settings.closeTime}` : s.settings.accept === "OPEN" ? "입구 QR을 찍어 접수하세요" : s.settings.accept === "PAUSED" ? "잠시 접수를 멈췄어요" : "오늘 접수가 마감됐어요"}
           </p>
         </section>
       </div>

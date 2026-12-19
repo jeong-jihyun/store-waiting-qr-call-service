@@ -363,3 +363,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .entrance-qr { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .entrance-qr .qr-img { margin: 0; border: 1px solid var(--border); }
+.days-bars { gap: 3px; }
+.days-bars .bar { max-width: 40px; }
+.bar-total { position: relative; width: 100%; background: var(--green-bg) !important; border-radius: 6px 6px 2px 2px; display: flex !important; align-items: flex-end; overflow: hidden; }
+.bar-total > i { width: 100%; background: var(--brand); display: block; border-radius: 0; }

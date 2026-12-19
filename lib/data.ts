@@ -11,6 +11,12 @@ import type { RejoinAt, Status, StoreSettings, Waiting } from "./queue.ts";
 
 export type { NoticeLog, DemoState, Device, DeviceKind, ErrorKind, ErrorLog, Staff, StaffRole, Store, StoreView, NewWaitingInput } from "./demoStore.ts";
 export { useNow, deviceOnline, isClosedToday, thisDeviceId } from "./demoStore.ts";
+import { withinHours } from "./queue.ts";
+/** 한국 시간 기준 지금 접수 시간인지 */
+export const isOpenNow = (settings: StoreSettings, now = Date.now()) => {
+  const d = new Date(now + 9 * 3600000);
+  return withinHours(settings, d.getUTCHours() * 60 + d.getUTCMinutes());
+};
 export { LIVE };
 
 const urlParam = (k: string) => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get(k));
@@ -71,7 +77,7 @@ export const rejoinWaiting = (id: string, at: RejoinAt, reason: string) =>
 export const moveWaiting = (id: string, index: number, reason: string) =>
   LIVE ? live.action(liveCache.storeOf(id), { op: "move", id, index, reason }) : sync(() => demo.moveWaiting(id, index, reason));
 
-export type AddResult = { ok: true; waiting: Pick<Waiting, "id" | "number"> } | { ok: false; reason: "CLOSED" | "PAUSED" | "FULL" | "DUPLICATE" | "HOLIDAY" | "INVALID"; waiting?: Pick<Waiting, "id" | "number"> };
+export type AddResult = { ok: true; waiting: Pick<Waiting, "id" | "number"> } | { ok: false; reason: "CLOSED" | "PAUSED" | "FULL" | "DUPLICATE" | "HOLIDAY" | "HOURS" | "INVALID"; waiting?: Pick<Waiting, "id" | "number"> };
 
 export async function addWaiting(input: NewWaitingInput, storeId: string): Promise<AddResult> {
   if (!LIVE) return demo.addWaiting(input, storeId);
@@ -115,4 +121,6 @@ export const repairQueue = async (storeId: string) =>
   (LIVE ? await live.store({ op: "repair", storeId }) : demo.repairQueue(storeId)) as { reordered: number; duplicates: number };
 export const resetNumbering = (storeId: string) => (LIVE ? live.store({ op: "resetNumbering", storeId }) : sync(() => demo.resetNumbering(storeId)));
 export const resetDemo = () => demo.resetDemo();
+export type { RecordRow, AuditRow } from "./live.ts";
+export const fetchRecords = (storeId: string, from: string, to: string, audit = false) => live.records(storeId, from, to, audit);
 export const retryNotice = (logId: string, storeId: string) => (LIVE ? live.retryNotice(storeId, logId) : Promise.resolve());

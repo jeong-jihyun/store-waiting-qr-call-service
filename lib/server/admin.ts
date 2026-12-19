@@ -120,3 +120,11 @@ export async function handle(fn: () => Promise<Response>) {
     return json({ error: "잠시 후 다시 시도해 주세요." }, 500);
   }
 }
+
+/** 직원 작업 기록(감사). 실패해도 본 작업은 막지 않는다 */
+export async function audit(storeId: string, user: { uid: string; name: string; email: string }, action: string, detail = "") {
+  await storeRef(storeId)
+    .collection("audit")
+    .add({ at: Date.now(), uid: user.uid, name: user.name || user.email || "직원", action, detail: detail.slice(0, 200) })
+    .catch(() => {});
+}

@@ -68,7 +68,7 @@ export function RulesPanel() {
                 </button>
               ))}
             </div>
-            <span className="sub small">휴무일에는 손님 QR 접수를 받지 않아요.</span>
+            <span className="sub small">휴무일과 접수 시간 밖에는 손님 QR 접수를 자동으로 막아요(직원 현장 등록은 가능).</span>
           </div>
         </section>
         <section className="card stack">

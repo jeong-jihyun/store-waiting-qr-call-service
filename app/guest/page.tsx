@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { PushState, armAudio, buzz, chime, enablePush, flashTitle, pushState } from "@/lib/alerts.ts";
 import { CALLING, FINISHED, estimateWait, isValidPhone } from "@/lib/queue.ts";
 import type { StoreView } from "@/lib/data.ts";
-import { LIVE, addWaiting, findByTicket, getMyTicket, guestCancel, guestDefer, isClosedToday, setMyTicket, useDemo, useNow } from "@/lib/data.ts";
+import { LIVE, isOpenNow, addWaiting, findByTicket, getMyTicket, guestCancel, guestDefer, isClosedToday, setMyTicket, useDemo, useNow } from "@/lib/data.ts";
 import { QrImage } from "@/components/QrImage.tsx";
 import { Icon, Loading, Logo, Sheet, StatusChip, attempt, hm, toast } from "@/components/ui.tsx";
 
@@ -75,7 +75,8 @@ function JoinForm({ s, onJoined }: { s: StoreView; onJoined: (id: string) => voi
   const [notify, setNotify] = useState(true);
   const [err, setErr] = useState<{ phone?: string; privacy?: string; form?: string }>({});
   const holiday = isClosedToday(s.settings);
-  const closed = holiday || s.settings.accept !== "OPEN";
+  const offHours = !isOpenNow(s.settings);
+  const closed = holiday || offHours || s.settings.accept !== "OPEN";
 
   const [busy, setBusy] = useState(false);
   const submit = async () => {
@@ -102,13 +103,14 @@ function JoinForm({ s, onJoined }: { s: StoreView; onJoined: (id: string) => voi
       return onJoined(r.waiting.id);
     }
     if (r.reason === "HOLIDAY") return setErr({ form: "오늘은 정기 휴무일이에요." });
+    if (r.reason === "HOURS") return setErr({ form: `지금은 접수 시간이 아니에요(${s.settings.openTime}~${s.settings.closeTime}).` });
     setErr({ form: r.reason === "FULL" ? "지금은 대기가 가득 찼어요. 잠시 후 다시 시도해 주세요." : "지금은 접수를 받지 않아요." });
   };
 
   if (closed)
     return (
       <section className="card stack">
-        <h2 style={{ fontSize: 20 }}>{holiday ? "오늘은 정기 휴무일이에요" : s.settings.accept === "PAUSED" ? "잠시 접수를 멈췄어요" : "오늘 접수가 마감됐어요"}</h2>
+        <h2 style={{ fontSize: 20 }}>{holiday ? "오늘은 정기 휴무일이에요" : s.settings.accept === "PAUSED" ? "잠시 접수를 멈췄어요" : s.settings.accept === "CLOSED" ? "오늘 접수가 마감됐어요" : "지금은 접수 시간이 아니에요"}</h2>
         <p className="sub">매장 직원에게 문의해 주세요. 접수 시간 {s.settings.openTime}~{s.settings.closeTime}</p>
       </section>
     );

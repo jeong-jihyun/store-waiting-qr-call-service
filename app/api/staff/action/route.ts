@@ -1,5 +1,5 @@
 // 직원 대기 처리 — 로그인 + 매장 소속 확인 후 트랜잭션으로 처리
-import { HttpError, handle, json, token, memberRole, requireUser, storeTx } from "@/lib/server/admin.ts";
+import { HttpError, audit, handle, json, token, memberRole, requireUser, storeTx } from "@/lib/server/admin.ts";
 import { CALLING, QUEUED, RejoinAt, Status, isValidPhone, markOrderNotices, moveTo, rejoin, transition, undoFinish } from "@/lib/queue.ts";
 import { planJoin, sha256 } from "@/lib/server/ops.ts";
 
@@ -59,18 +59,19 @@ export async function POST(req: Request) {
           };
         }
         case "undo":
-          need();
-          return { list: markOrderNotices(today, patch((x) => undoFinish(x, now, `${reason} · ${by}`)), now, id), result: null };
+          return { list: markOrderNotices(today, patch((x) => undoFinish(x, now, `${reason} · ${by}`)), now, id), result: { number: need().number } };
         case "rejoin":
-          need();
-          return { list: markOrderNotices(today, rejoin(today, id, String(b.at) as RejoinAt, now, `${reason} · ${by}`), now, id), result: null };
+          return { list: markOrderNotices(today, rejoin(today, id, String(b.at) as RejoinAt, now, `${reason} · ${by}`), now, id), result: { number: need().number } };
         case "move":
-          need();
-          return { list: markOrderNotices(today, moveTo(today, id, Number(b.index), now, reason ? `${reason} · ${by}` : ""), now, id), result: null };
+          return { list: markOrderNotices(today, moveTo(today, id, Number(b.index), now, reason ? `${reason} · ${by}` : ""), now, id), result: { number: need().number } };
         default:
           throw new HttpError(400, "알 수 없는 요청이에요.");
       }
     });
+    // 순서를 바꾸는 조정은 감사 기록에 남긴다
+    const AUDIT: Record<string, string> = { undo: "처리 되돌리기", rejoin: "미응답 다시 넣기", move: "순서 옮기기" };
+    if (AUDIT[op] || (op === "status" && ["NO_SHOW", "CANCELLED"].includes(String(b.to))))
+      await audit(storeId, user, AUDIT[op] ?? (b.to === "NO_SHOW" ? "미응답 확정" : "직원 취소"), `${(result as { number?: number } | null)?.number ?? "?"}번 ${reason}`.trim());
     return json({ ok: true, ...(result ?? {}) });
   });
 }
