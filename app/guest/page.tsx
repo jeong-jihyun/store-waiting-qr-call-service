@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { PushState, armAudio, buzz, chime, enablePush, flashTitle, pushState } from "@/lib/alerts.ts";
 import { CALLING, FINISHED, estimateWait, isValidPhone } from "@/lib/queue.ts";
 import type { StoreView } from "@/lib/data.ts";
 import { LIVE, addWaiting, findByTicket, getMyTicket, guestCancel, guestDefer, isClosedToday, setMyTicket, useDemo, useNow } from "@/lib/data.ts";
@@ -11,6 +12,7 @@ export default function GuestPage() {
   const [mine, setMine] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [noStore, setNoStore] = useState(false);
+  useEffect(armAudio, []);
   useEffect(() => {
     // 대기표 QR(?t=)로 다시 열면 그 대기표를 보여 준다
     const q = new URLSearchParams(window.location.search);
@@ -171,6 +173,30 @@ function Ticket({ s, id, onDone }: { s: StoreView; id: string; onDone: () => voi
   const finished = FINISHED.includes(w.status);
   const canDefer = !calling && !finished && w.deferCount < s.settings.deferLimit;
 
+  // 상태가 '곧 차례·호출'로 바뀌면 소리·진동·탭 제목으로 알림(화면을 켜 둔 경우)
+  const prev = useRef(w.status);
+  const recalls = useRef(w.recallCount);
+  useEffect(() => {
+    const was = prev.current;
+    const again = w.recallCount > recalls.current;
+    prev.current = w.status;
+    recalls.current = w.recallCount;
+    if (w.status === was && !again) return;
+    if (w.status === "NOTIFIED") {
+      chime(false);
+      buzz(false);
+      flashTitle("곧 차례예요");
+    } else if (w.status === "CALLED" || w.status === "RECALLED") {
+      chime(true);
+      buzz(true);
+      flashTitle("지금 입장해 주세요");
+    }
+  }, [w.status, w.recallCount]);
+
+  const [push, setPush] = useState<PushState>("unsupported");
+  const [pushBusy, setPushBusy] = useState(false);
+  useEffect(() => setPush(w.pushSub ? "on" : pushState() === "on" ? "off" : pushState()), [w.pushSub]);
+
   return (
     <div className="stack">
       {calling && (
@@ -218,6 +244,33 @@ function Ticket({ s, id, onDone }: { s: StoreView; id: string; onDone: () => voi
           </p>
         )}
       </section>
+      {LIVE && !finished && push !== "unsupported" && (
+        <section className="card push-card">
+          {push === "on" ? (
+            <p className="small"><Icon name="check" /> 휴대폰 알림이 켜져 있어요. 화면을 꺼 두어도 곧 차례·호출을 알려 드려요.</p>
+          ) : push === "ios-home" ? (
+            <p className="small">아이폰은 공유 버튼 → <b>'홈 화면에 추가'</b> 후 그 아이콘으로 열면 알림을 받을 수 있어요. 지금은 이 화면을 켜 두시면 소리·진동으로 알려 드려요.</p>
+          ) : push === "denied" ? (
+            <p className="small">휴대폰 알림이 꺼져 있어요(브라우저 설정에서 허용 가능). 이 화면을 켜 두시면 소리·진동으로 알려 드려요.</p>
+          ) : (
+            <>
+              <p className="small">화면을 꺼 두어도 차례가 오면 휴대폰 알림으로 알려 드릴까요?</p>
+              <button
+                className="btn primary block"
+                disabled={pushBusy}
+                onClick={async () => {
+                  setPushBusy(true);
+                  if (await attempt(() => enablePush(s.storeId, w.id), "알림을 켰어요")) setPush("on");
+                  else setPush(pushState());
+                  setPushBusy(false);
+                }}
+              >
+                {pushBusy ? "알림 켜는 중…" : "휴대폰 알림 받기"}
+              </button>
+            </>
+          )}
+        </section>
+      )}
       {!finished && (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
           <button className="btn" disabled={!canDefer} onClick={() => setAsk("defer")}>

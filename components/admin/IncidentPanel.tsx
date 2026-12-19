@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { ErrorKind, pauseAllStores, repairQueue, resetNumbering, resolveError, useDemo, useNow } from "@/lib/data.ts";
+import { ErrorKind, LIVE, retryNotice, pauseAllStores, repairQueue, resetNumbering, resolveError, useDemo, useNow } from "@/lib/data.ts";
 import { Icon, Sheet, attempt, hm, toast } from "@/components/ui.tsx";
 import { DeviceList } from "./PeoplePanel.tsx";
 
@@ -19,6 +19,7 @@ export function IncidentPanel() {
   const [all, setAll] = useState(false);
   const [ask, setAsk] = useState<null | "pause" | "renumber">(null);
   if (!s) return null;
+  const notices = (s.all.notices ?? []).filter((n) => n.storeId === s.storeId);
   const errors = s.all.errors.filter((e) => e.storeId === s.storeId && (all || !e.resolved));
 
   return (
@@ -76,6 +77,36 @@ export function IncidentPanel() {
         ) : (
           <p className="notice ok small"><Icon name="check" />해결 안 된 오류가 없어요.</p>
         )}
+      </section>
+
+      <section className="card">
+        <div className="card-title">
+          <h2>알림 발송 기록</h2>
+          <span className="sub small">최근 50건</span>
+        </div>
+        {!LIVE ? (
+          <p className="sub small">체험판에서는 알림을 실제로 보내지 않아 기록이 없어요.</p>
+        ) : notices.length ? (
+          <div className="list">
+            {notices.slice(0, 20).map((n) => (
+              <div key={n.id} className="row">
+                <span className={`chip ${n.ok ? "green" : "red"}`}>{n.channel === "PUSH" ? "휴대폰" : "문자"}</span>
+                <div className="body">
+                  <div className="small"><b>{n.number}번</b> {n.kindLabel} · {n.detail}</div>
+                  <div className="sub small num">{hm(n.at)}{n.retried ? " · 다시 보냄" : ""}</div>
+                </div>
+                {!n.ok && (
+                  <div className="actions">
+                    <button className="btn sm" onClick={() => attempt(() => retryNotice(n.id, s.storeId), "다시 보냈어요")}>다시 보내기</button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="sub small">아직 보낸 알림이 없어요. 손님이 '곧 차례'가 되거나 호출되면 여기에 기록돼요.</p>
+        )}
+        <p className="sub small" style={{ marginTop: 10 }}>문자·알림톡은 테스트 모드라 실제로 발송하지 않고 기록만 남겨요.</p>
       </section>
 
       <section className="card">

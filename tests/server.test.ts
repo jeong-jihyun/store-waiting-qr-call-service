@@ -51,3 +51,15 @@ test("상황판에는 전화번호가 없음", () => {
   assert.ok(!JSON.stringify(b).includes("1111") && !JSON.stringify(b).includes("phone"));
   assert.ok(!JSON.stringify(b).includes('"A"'), "대기표 토큰 노출 금지");
 });
+import { planNotices } from "../lib/server/notify-plan.ts";
+test("알림 대상: 곧 차례·호출·재호출로 바뀐 손님만", () => {
+  const base = planJoin(store(), [], input("01011112222", "A"), NOW);
+  const w = base.ok ? base.waiting : (null as never);
+  const soon = { ...w, status: "NOTIFIED" as const };
+  const called = { ...soon, status: "CALLED" as const };
+  const re = { ...called, status: "RECALLED" as const, recallCount: 1 };
+  assert.deepEqual(planNotices([w], [soon]).map((x) => x.kind), ["SOON"]);
+  assert.deepEqual(planNotices([soon], [called]).map((x) => x.kind), ["CALL"]);
+  assert.deepEqual(planNotices([called], [re]).map((x) => x.kind), ["RECALL"]);
+  assert.deepEqual(planNotices([soon], [soon]), []);
+});

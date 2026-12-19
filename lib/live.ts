@@ -10,7 +10,7 @@ import { LIVE, fbAuth, fbDb } from "./firebase/client.ts";
 import { DEFAULT_SETTINGS, StoreSettings, Waiting } from "./queue.ts";
 import type { Board, StoreDoc } from "./server/ops.ts";
 import { kstDay } from "./server/ops.ts";
-import type { DemoState, Device, ErrorKind, ErrorLog, Staff, StoreView } from "./demoStore.ts";
+import type { DemoState, Device, ErrorKind, ErrorLog, NoticeLog, Staff, StoreView } from "./demoStore.ts";
 
 const ACTIVE_KEY = "nextcall-active-store";
 const listeners = new Set<() => void>();
@@ -74,7 +74,7 @@ async function api<T = Record<string, unknown>>(path: string, body: unknown, nee
 // ---------- 직원 화면 실시간 상태 ----------
 let staffState: DemoState | null = null;
 let storeDocs: { id: string; doc: StoreDoc }[] = [];
-const perStore = new Map<string, { unsubs: Unsubscribe[]; waitings: Waiting[]; staff: Staff[]; devices: Device[]; errors: ErrorLog[] }>();
+const perStore = new Map<string, { unsubs: Unsubscribe[]; waitings: Waiting[]; staff: Staff[]; devices: Device[]; errors: ErrorLog[]; notices: NoticeLog[] }>();
 let storesUnsub: Unsubscribe | null = null;
 let storesLoaded = false;
 let watchedDay = "";
@@ -101,6 +101,7 @@ function rebuild() {
     staff: all.flatMap((p) => p.staff),
     devices: all.flatMap((p) => p.devices),
     errors: all.flatMap((p) => p.errors).sort((a, b) => b.at - a.at),
+    notices: all.flatMap((p) => p.notices).sort((a, b) => b.at - a.at),
     day: kstDay(Date.now()),
   };
   emit();
@@ -108,7 +109,7 @@ function rebuild() {
 
 function watchStore(id: string) {
   const db = fbDb();
-  const entry = { unsubs: [] as Unsubscribe[], waitings: [] as Waiting[], staff: [] as Staff[], devices: [] as Device[], errors: [] as ErrorLog[] };
+  const entry = { unsubs: [] as Unsubscribe[], waitings: [] as Waiting[], staff: [] as Staff[], devices: [] as Device[], errors: [] as ErrorLog[], notices: [] as NoticeLog[] };
   perStore.set(id, entry);
   const base = doc(db, "stores", id);
   entry.unsubs.push(
@@ -125,6 +126,10 @@ function watchStore(id: string) {
     }),
     onSnapshot(collection(base, "devices"), (s) => {
       entry.devices = s.docs.map((d) => ({ ...(d.data() as Omit<Device, "id" | "storeId">), id: d.id, storeId: id }));
+      rebuild();
+    }),
+    onSnapshot(query(collection(base, "notifications"), orderBy("at", "desc"), limit(50)), (s) => {
+      entry.notices = s.docs.map((d) => ({ ...(d.data() as Omit<NoticeLog, "id" | "storeId">), id: d.id, storeId: id }));
       rebuild();
     }),
     onSnapshot(query(collection(base, "errors"), orderBy("at", "desc"), limit(100)), (s) => {
@@ -287,6 +292,7 @@ export const live = {
     }
   },
   guestTicket: (storeId: string, ticket: string, action: "cancel" | "defer") => api("/api/public/ticket", { storeId, ticket, action }, false),
+  retryNotice: (storeId: string, logId: string) => api("/api/staff/notify", { storeId, logId }),
   action: (storeId: string, body: Record<string, unknown>) => api<{ number?: number }>("/api/staff/action", { storeId, ...body }),
   store: (body: Record<string, unknown>) => api<Record<string, unknown>>("/api/staff/store", body),
   async heartbeat(storeId: string, id: string, kind: Device["kind"], name: string, detail: string) {

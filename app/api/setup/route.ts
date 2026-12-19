@@ -32,6 +32,10 @@ export async function GET(req: Request) {
       await rebuildBoard(id);
       return json({ ok: true, storeId: id });
     }
+    if (op === "testNotices") {
+      const snap = await storeRef("selftest").collection("notifications").orderBy("at", "desc").limit(10).get();
+      return json({ ok: true, list: snap.docs.map((d) => d.data()) });
+    }
     if (op === "testDelete") {
       await db().recursiveDelete(storeRef("selftest"));
       await db().collection("_health").doc("ping").delete();

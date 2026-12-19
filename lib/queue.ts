@@ -82,6 +82,8 @@ export interface Waiting {
   events: WaitingEvent[];
   /** 직원 조정으로 내 앞 팀 수가 늘었을 때 손님 화면에 알리는 표시 */
   orderNotice?: { at: number; before: number; after: number };
+  /** 손님이 허용한 웹 푸시 구독(서버만 사용) */
+  pushSub?: { endpoint: string; keys: { p256dh: string; auth: string } };
 }
 
 export type AcceptMode = "OPEN" | "PAUSED" | "CLOSED";

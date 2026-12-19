@@ -339,3 +339,27 @@ h1, h2, h3, p { margin: 0; }
 .fix-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .move-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 @media (max-width: 420px) { .move-grid { grid-template-columns: 1fr 1fr; } }
+.push-card { display: grid; gap: 10px; }
+.push-card p { display: flex; gap: 8px; align-items: flex-start; }
+.push-card svg { width: 18px; height: 18px; flex: none; color: var(--brand); margin-top: 2px; }
+
+/* 입구 QR 포스터(인쇄용) */
+.poster { min-height: 100dvh; background: var(--bg); padding: 24px 16px; display: grid; justify-items: center; gap: 16px; }
+.poster-sheet { background: #fff; width: 100%; max-width: 560px; border-radius: 24px; padding: 40px 28px; text-align: center; display: grid; justify-items: center; gap: 18px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+.poster-brand { display: flex; align-items: center; gap: 10px; font-size: 20px; color: var(--brand); }
+.poster h1 { font-size: 34px; font-weight: 900; letter-spacing: -0.03em; }
+.poster-lead { font-size: 20px; font-weight: 700; line-height: 1.45; }
+.poster-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; text-align: left; font-size: 17px; }
+.poster-steps li { display: flex; align-items: center; gap: 12px; }
+.poster-steps b { width: 32px; height: 32px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; flex: none; }
+.poster-foot { color: var(--sub); font-size: 15px; }
+.poster-url { color: var(--sub); font-size: 12px; word-break: break-all; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body, .poster { background: #fff; }
+  .poster { padding: 0; }
+  .poster-sheet { box-shadow: none; border: 0; max-width: none; }
+  .poster-actions, .toast { display: none !important; }
+}
+.entrance-qr { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.entrance-qr .qr-img { margin: 0; border: 1px solid var(--border); }

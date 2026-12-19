@@ -6,6 +6,7 @@ import { Firestore, getFirestore } from "firebase-admin/firestore";
 import type { StoreSettings, Waiting } from "../queue.ts";
 import { DEFAULT_SETTINGS } from "../queue.ts";
 import { Board, StoreDoc, buildBoard, kstDay, settle } from "./ops.ts";
+import { planNotices } from "./notify-plan.ts";
 import { randomBytes } from "node:crypto";
 
 const ALNUM = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -64,7 +65,9 @@ export async function storeTx<T>(
   storeId: string,
   fn: (ctx: { store: StoreDoc; today: Today; now: number }) => { list?: Today; store?: StoreDoc; result: T }
 ): Promise<T> {
-  return db().runTransaction(async (tx) => {
+  let notices: ReturnType<typeof planNotices> = [];
+  let meta = { name: "", minutes: 5 };
+  const result = await db().runTransaction(async (tx) => {
     const now = Date.now();
     const sSnap = await tx.get(storeRef(storeId));
     if (!sSnap.exists) throw new HttpError(404, "매장을 찾을 수 없어요.");
@@ -74,14 +77,23 @@ export async function storeTx<T>(
     const today = q.docs.map((d) => ({ ...(d.data() as Waiting), id: d.id })) as Today;
     const out = fn({ store, today, now });
     const nextStore = out.store ?? store;
+    notices = [];
     if (out.list) {
       const { final, changed } = settle(today, out.list, nextStore.settings, now);
+      notices = planNotices(today, final);
+      meta = { name: nextStore.settings.storeName, minutes: nextStore.settings.responseMinutes };
       for (const w of changed) tx.set(waitingsCol(storeId).doc(w.id), clean(w));
       tx.set(boardRef(storeId), buildBoard(nextStore.settings, final, now));
     }
     if (out.store) tx.set(storeRef(storeId), out.store);
     return out.result;
   });
+  // 저장이 끝난 뒤에만 알림을 보낸다(트랜잭션 재시도 중 중복 발송 방지)
+  if (notices.length) {
+    const { deliverAll } = await import("./notify.ts");
+    await deliverAll(storeId, meta.name, meta.minutes, notices);
+  }
+  return result;
 }
 
 /** Firestore 는 undefined 값을 저장하지 못한다 */

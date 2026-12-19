@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CALLING, FINISHED, STATUS_LABEL, Waiting, aheadCount, isValidPhone, parseTicket, queueOrder } from "@/lib/queue.ts";
 import { addWaiting, callWaiting, enterByScan, rejoinWaiting, findByTicket, heartbeat, logError, useDemo, useNow } from "@/lib/data.ts";
 import { SOURCE_LABEL, ScanSource, useScanner } from "@/lib/scanner.ts";
 import { CameraScanner } from "@/components/CameraScanner.tsx";
+import { armAudio, chime } from "@/lib/alerts.ts";
 import { Icon, Loading, ScreenHead, Sheet, attempt, hm, mins, toast } from "@/components/ui.tsx";
 import { WaitingActions, WaitingRow } from "@/components/WaitingRow.tsx";
 
@@ -20,6 +21,22 @@ export default function StorePage() {
     const t = setTimeout(() => setResult(null), 2500);
     return () => clearTimeout(t);
   }, [result]);
+
+  // 새 손님이 접수되면 짧은 소리 + 안내(첫 화면 터치 후부터 소리 재생 가능)
+  useEffect(armAudio, []);
+  const known = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!s) return;
+    const ids = new Set(s.waitings.map((w) => w.id));
+    if (known.current) {
+      const fresh = s.waitings.filter((w) => !known.current!.has(w.id) && Date.now() - w.createdAt < 60000);
+      if (fresh.length) {
+        chime(false);
+        toast(`새 손님 ${fresh.map((w) => `${w.number}번`).join(", ")} 접수`);
+      }
+    }
+    known.current = ids;
+  }, [s]);
 
   // 이 화면이 켜져 있음을 관리자 '기기 상태'에 알림(30초마다)
   const storeId = s?.storeId;

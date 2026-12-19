@@ -9,7 +9,7 @@ import { live, usePublic, useStaffState } from "./live.ts";
 import type { DeviceKind, ErrorKind, NewWaitingInput, StaffRole, StoreView } from "./demoStore.ts";
 import type { RejoinAt, Status, StoreSettings, Waiting } from "./queue.ts";
 
-export type { DemoState, Device, DeviceKind, ErrorKind, ErrorLog, Staff, StaffRole, Store, StoreView, NewWaitingInput } from "./demoStore.ts";
+export type { NoticeLog, DemoState, Device, DeviceKind, ErrorKind, ErrorLog, Staff, StaffRole, Store, StoreView, NewWaitingInput } from "./demoStore.ts";
 export { useNow, deviceOnline, isClosedToday, thisDeviceId } from "./demoStore.ts";
 export { LIVE };
 
@@ -20,7 +20,7 @@ const MY = (s: string) => `nextcall-my-ticket:${s}`;
 export function useDemo(): StoreView | null {
   const demoView = demo.useDemo();
   const path = usePathname();
-  const isPublic = path.startsWith("/guest") || path.startsWith("/display");
+  const isPublic = path.startsWith("/guest") || path.startsWith("/display") || path.startsWith("/poster");
   const [params, setParams] = useState<{ s: string; t: string | null } | null>(null);
   useEffect(() => {
     if (!LIVE) return;
@@ -115,3 +115,4 @@ export const repairQueue = async (storeId: string) =>
   (LIVE ? await live.store({ op: "repair", storeId }) : demo.repairQueue(storeId)) as { reordered: number; duplicates: number };
 export const resetNumbering = (storeId: string) => (LIVE ? live.store({ op: "resetNumbering", storeId }) : sync(() => demo.resetNumbering(storeId)));
 export const resetDemo = () => demo.resetDemo();
+export const retryNotice = (logId: string, storeId: string) => (LIVE ? live.retryNotice(storeId, logId) : Promise.resolve());

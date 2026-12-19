@@ -60,6 +60,17 @@ export interface ErrorLog {
   message: string;
   resolved: boolean;
 }
+export interface NoticeLog {
+  id: string;
+  storeId: string;
+  at: number;
+  number: number;
+  kindLabel: string;
+  channel: "PUSH" | "SMS";
+  ok: boolean;
+  detail: string;
+  retried: boolean;
+}
 export interface DemoState {
   stores: Store[];
   activeStoreId: string;
@@ -67,6 +78,7 @@ export interface DemoState {
   staff: Staff[];
   devices: Device[];
   errors: ErrorLog[];
+  notices?: NoticeLog[];
   day: string;
 }
 

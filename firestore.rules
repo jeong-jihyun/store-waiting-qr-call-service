@@ -22,6 +22,10 @@ service cloud.firestore {
         allow list: if isMember(s);
         allow write: if false;
       }
+      match /notifications/{n} {
+        allow read: if isMember(s);
+        allow write: if false;
+      }
       match /staff/{x} {
         allow read: if isMember(s);
         allow write: if false;

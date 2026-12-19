@@ -3,6 +3,7 @@ import { useState } from "react";
 import { QUEUED } from "@/lib/queue.ts";
 import { addStore, deleteStore, isClosedToday, selectStore, useDemo } from "@/lib/data.ts";
 import { Sheet, attempt, toast } from "@/components/ui.tsx";
+import { QrImage } from "@/components/QrImage.tsx";
 
 const ACCEPT = { OPEN: "접수 중", PAUSED: "일시중지", CLOSED: "마감" } as const;
 
@@ -69,7 +70,15 @@ export function StoresPanel() {
         <div className="card-title">
           <h2>{s.settings.storeName} 화면 주소</h2>
         </div>
-        <p className="sub small" style={{ marginBottom: 10 }}>매장마다 주소가 달라요. 기기에 아래 주소를 열어 두세요.</p>
+        <div className="entrance-qr">
+          <QrImage value={`${origin}/guest?s=${s.storeId}`} size={140} label="입구 접수 QR" />
+          <div className="stack" style={{ gap: 8, flex: 1, minWidth: 180 }}>
+            <b>입구 접수 QR</b>
+            <p className="sub small">손님은 이 QR을 찍어 대기를 접수해요. 인쇄해서 입구에 붙여 주세요.</p>
+            <a className="btn primary" href={`/poster?s=${s.storeId}`} target="_blank">인쇄용 포스터 열기</a>
+          </div>
+        </div>
+        <p className="sub small" style={{ margin: "14px 0 10px" }}>매장마다 주소가 달라요. 기기에 아래 주소를 열어 두세요.</p>
         <dl className="kv">
           <dt>고객 접수</dt>
           <dd className="ellipsis"><a href={`/guest?s=${s.storeId}`} target="_blank" style={{ color: "var(--brand)" }}>{origin}/guest?s={s.storeId}</a></dd>
