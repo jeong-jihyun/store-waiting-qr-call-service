@@ -3,7 +3,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { LIVE, addStore, joinByCode, selectStore } from "@/lib/data.ts";
-import { logout, signInGoogle, useAuth, useStaffState, useStoresLoaded } from "@/lib/live.ts";
+import { getAuthError, logout, signInGoogle, useAuth, useStaffState, useStoresLoaded } from "@/lib/live.ts";
 import { Loading, Logo, attempt, toast } from "./ui.tsx";
 
 export function StaffGate({ children }: { children: ReactNode }) {
@@ -52,6 +52,7 @@ function LiveGate({ children }: { children: ReactNode }) {
           <button className="btn block" onClick={() => attempt(signInGoogle)}>
             Google 계정으로 로그인
           </button>
+          {getAuthError() && <p className="err">{getAuthError()}</p>}
           <p className="sub small">처음 로그인한 방식으로 계속 로그인해 주세요. 방식마다 다른 계정이라, 다른 방식으로 들어오면 매장 초대 코드가 다시 필요해요.</p>
         </section>
       </main>

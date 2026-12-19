@@ -4,7 +4,7 @@
 //  - 손님·TV(/guest, /display): 로그인 없이 공개 상황판 + 내 대기표 하나만 구독
 //  - 모든 대기 변경은 서버 API(트랜잭션)로만
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { GoogleAuthProvider, User, onAuthStateChanged, signInWithCustomToken, signInWithPopup, signInWithRedirect, signOut } from "firebase/auth";
+import { GoogleAuthProvider, User, getRedirectResult, onAuthStateChanged, signInWithCustomToken, signInWithPopup, signInWithRedirect, signOut } from "firebase/auth";
 import { Unsubscribe, addDoc, collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where } from "firebase/firestore";
 import { LIVE, fbAuth, fbDb } from "./firebase/client.ts";
 import { DEFAULT_SETTINGS, StoreSettings, Waiting } from "./queue.ts";
@@ -48,6 +48,11 @@ let authStarted = false;
 function startAuth() {
   if (authStarted || !LIVE) return;
   authStarted = true;
+  // 휴대폰에서 구글로 넘어갔다 돌아온 경우 결과를 마무리하고, 실패하면 이유를 남긴다
+  getRedirectResult(fbAuth()).catch((e) => {
+    authError = googleErrorText((e as { code?: string }).code ?? "");
+    emit();
+  });
   onAuthStateChanged(fbAuth(), (u) => {
     auth = { ready: true, user: u };
     startStaff();
@@ -58,9 +63,20 @@ export function useAuth() {
   useEffect(startAuth, []);
   return useSyncExternalStore(subscribe, () => auth, () => auth);
 }
+let authError = "";
+export const getAuthError = () => authError;
+function googleErrorText(code: string) {
+  if (code === "auth/network-request-failed") return "인터넷 연결이 불안정해 구글 로그인을 마치지 못했어요. 다시 눌러 주세요.";
+  if (code === "auth/web-storage-unsupported") return "이 브라우저 설정(쿠키 차단·비공개 모드)에서는 구글 로그인이 안 돼요. 일반 창에서 열거나 카카오·네이버로 로그인해 주세요.";
+  return code ? "구글 로그인을 마치지 못했어요. 다시 눌러 주세요." : "";
+}
+/** 휴대폰·태블릿: 새 창(팝업) 대신 같은 화면에서 구글로 갔다가 돌아오기 — 팝업은 휴대폰에서 결과를 놓치기 쉬움 */
+const isMobile = () => typeof navigator !== "undefined" && (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)));
 export async function signInGoogle() {
   const p = new GoogleAuthProvider();
   p.setCustomParameters({ prompt: "select_account" });
+  authError = "";
+  if (isMobile()) return signInWithRedirect(fbAuth(), p);
   try {
     await signInWithPopup(fbAuth(), p);
   } catch (e) {
