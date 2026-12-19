@@ -23,7 +23,7 @@ export function WaitingActions({ w, settings, now, compact, big }: { w: Waiting;
                 취소
               </button>
             )}
-            <button className={sz} onClick={() => (ahead ? setConfirm("ENTER") : run(() => enterByScan(w.id, "직원 바로 입장"), `${w.number}번 입장 완료`))}>
+            <button className={sz} onClick={() => run(() => enterByScan(w.id, "직원 바로 입장"), ahead ? `${w.number}번 입장 완료 · 잘못 눌렀다면 아래 '최근 처리'에서 되돌리기` : `${w.number}번 입장 완료`)}>
               입장
             </button>
             <button className={`${sz} primary`} onClick={() => run(() => callWaiting(w.id), `${w.number}번을 호출했어요`)}>
@@ -128,7 +128,7 @@ export function WaitingRow({ w, settings, now, ahead, compact }: { w: Waiting; s
           {w.note ? ` · ${w.note}` : ""}
         </div>
       </div>
-      {compact ? <span className="sub small" aria-hidden>처리 ›</span> : <WaitingActions w={w} settings={settings} now={now} />}
+      {compact && !QUEUED.includes(w.status) ? <span className="sub small" aria-hidden>처리 ›</span> : <WaitingActions w={w} settings={settings} now={now} compact={compact} />}
       <Sheet open={open} onClose={() => setOpen(false)} title={`${w.number}번 · ${w.party}명`}>
         <dl className="kv">
           <dt>상태</dt>
