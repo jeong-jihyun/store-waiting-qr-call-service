@@ -32,7 +32,9 @@ export default function Start() {
         ))}
       </div>
       <p className="demo-bar" style={{ marginTop: 20 }}>
-        체험판이에요. 예시 데이터이며, 같은 브라우저에서 화면끼리 바로 연동돼요(다른 기기 연동은 다음 단계).
+        {process.env.NEXT_PUBLIC_DATA_MODE === "live"
+          ? "손님은 매장 입구 QR로 들어와요. 직원·관리자 화면은 구글 로그인 후 쓸 수 있어요."
+          : "체험판이에요. 예시 데이터이며, 같은 브라우저에서 화면끼리 바로 연동돼요."}
       </p>
     </main>
   );
