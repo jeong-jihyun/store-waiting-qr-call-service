@@ -22,8 +22,10 @@ declare global {
   }
 }
 
-const MAX_GAP_MS = 60; // 사람이 치는 속도보다 훨씬 빠른 간격만 스캐너로 본다
-const IDLE_END_MS = 120; // Enter 를 안 보내는 스캐너 설정 대비
+// 스캐너 판정: 블루투스 HOG(HID over GATT, 예: HANIS-SM530)는 글자 간격이 고르지 않을 수 있어 넉넉하게 본다
+const MAX_GAP_MS = 150; // 한 글자 사이 최대 간격(이보다 길면 새로 시작)
+const AVG_GAP_MS = 70; // 평균 간격이 이 이하일 때만 스캔으로 인정(사람 손 입력은 보통 120ms 이상)
+const IDLE_END_MS = 200; // Enter 를 안 보내는 스캐너 설정 대비
 const MIN_LEN = 6;
 
 function keyToChar(e: KeyboardEvent): string | null {
@@ -52,7 +54,7 @@ export function useScanner(onScan: (data: string, source: ScanSource, detail?: s
     if (!enabled) return;
     let buf = "";
     let last = 0;
-    let fastCount = 0;
+    let first = 0;
     let idle: ReturnType<typeof setTimeout> | undefined;
     let lastData = "";
     let lastAt = 0;
@@ -67,9 +69,9 @@ export function useScanner(onScan: (data: string, source: ScanSource, detail?: s
       cb.current(v, source, detail);
     };
     const flush = () => {
-      if (buf.length >= MIN_LEN && fastCount >= MIN_LEN - 1) emit(buf, "HID");
+      const avg = buf.length > 1 ? (last - first) / (buf.length - 1) : Infinity;
+      if (buf.length >= MIN_LEN && avg <= AVG_GAP_MS) emit(buf, "HID");
       buf = "";
-      fastCount = 0;
     };
     const onKey = (e: KeyboardEvent) => {
       if (editable(e.target)) return;
@@ -86,11 +88,8 @@ export function useScanner(onScan: (data: string, source: ScanSource, detail?: s
       }
       const ch = keyToChar(e);
       if (ch === null) return;
-      if (buf && gap > MAX_GAP_MS) {
-        buf = "";
-        fastCount = 0;
-      }
-      if (buf) fastCount++;
+      if (buf && gap > MAX_GAP_MS) buf = "";
+      if (!buf) first = now;
       buf += ch;
       clearTimeout(idle);
       idle = setTimeout(flush, IDLE_END_MS);
