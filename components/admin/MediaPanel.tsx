@@ -81,7 +81,7 @@ export function MediaPanel() {
         </p>
         <div className="stack" style={{ gap: 8 }}>
           {MODES.map((x) => (
-            <label key={x.key} className="check" style={{ padding: "10px 12px", border: "1px solid var(--border)", borderRadius: 12, background: m.mode === x.key ? "var(--green-bg)" : undefined }}>
+            <label key={x.key} className="check" style={{ padding: "10px 12px", border: "1px solid var(--border)", borderRadius: 12, background: m.mode === x.key ? "var(--brand-bg)" : undefined }}>
               <input type="radio" name="tvmode" checked={m.mode === x.key} onChange={() => save({ mode: x.key }, `${x.label}로 바꿨어요`)} />
               <span>
                 <b>{x.label}</b>

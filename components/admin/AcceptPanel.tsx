@@ -25,7 +25,7 @@ export function AcceptPanel() {
           </div>
           <div className="stack" style={{ gap: 8 }}>
             {MODES.map((m) => (
-              <label key={m.key} className="check" style={{ padding: "10px 12px", border: "1px solid var(--border)", borderRadius: 12, background: s.settings.accept === m.key ? "var(--green-bg)" : undefined }}>
+              <label key={m.key} className="check" style={{ padding: "10px 12px", border: "1px solid var(--border)", borderRadius: 12, background: s.settings.accept === m.key ? "var(--brand-bg)" : undefined }}>
                 <input
                   type="radio"
                   name="accept"
