@@ -24,6 +24,7 @@ export function RulesPanel() {
 
   const save = () => {
     if (!form.storeName.trim()) return toast("매장 이름을 입력해 주세요");
+    if (form.closedDays.length === 7) return toast("7일 모두 휴무로는 저장할 수 없어요. 쉬는 요일만 눌러 주세요");
     if (!form.open24h && form.openTime >= form.closeTime) return toast("접수 종료 시각이 시작보다 늦어야 해요");
     // 이 칸에서 고치는 항목만 보낸다(접수 열기/중지·TV 영상은 다른 칸에서 바뀌므로 덮어쓰지 않음)
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -69,7 +70,8 @@ export function RulesPanel() {
           </div>
           )}
           <div className="field">
-            <label>정기 휴무</label>
+            <label>쉬는 요일(정기 휴무)</label>
+            <span className="sub small">쉬는 날만 눌러 주세요. 눌린 요일은 &apos;휴무&apos;로 표시돼요.</span>
             <div className="days">
               {["일", "월", "화", "수", "목", "금", "토"].map((d, i) => (
                 <button
@@ -82,10 +84,18 @@ export function RulesPanel() {
                   }
                 >
                   {d}
+                  <small>{form.closedDays.includes(i) ? "휴무" : "영업"}</small>
                 </button>
               ))}
             </div>
-            <span className="sub small">휴무일과 접수 시간 밖에는 손님 QR 접수를 자동으로 막아요(직원 현장 등록은 가능).</span>
+            {form.closedDays.length === 7 ? (
+              <span className="err">7일 모두 휴무예요. 이대로면 손님이 매일 QR 접수를 할 수 없어요.</span>
+            ) : (
+              <span className="sub small">
+                {form.closedDays.length ? `${form.closedDays.map((i) => "일월화수목금토"[i]).join("·")}요일은 쉬어요. ` : "매일 영업해요. "}
+                쉬는 날과 접수 시간 밖에는 손님 QR 접수를 자동으로 막아요(직원 현장 등록은 가능).
+              </span>
+            )}
           </div>
         </section>
         <section className="card stack">

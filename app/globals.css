@@ -300,8 +300,10 @@ h1, h2, h3, p { margin: 0; }
 .tabs button.on { color: var(--brand-ink); border-bottom-color: var(--brand); }
 .badge { min-width: 20px; height: 20px; border-radius: 10px; background: var(--red); color: #fff; font-size: 12px; display: inline-grid; place-items: center; padding: 0 6px; }
 .days { display: flex; gap: 6px; flex-wrap: wrap; }
-.days button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); font-weight: 700; cursor: pointer; }
-.days button.on { background: var(--red-bg); color: var(--red); border-color: var(--red-bg); }
+.days button { width: 44px; height: 52px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); font-weight: 700; cursor: pointer; display: grid; place-items: center; align-content: center; gap: 0; line-height: 1.2; }
+.days button small { font-size: 10px; font-weight: 600; color: var(--sub); }
+.days button.on { background: var(--red-bg); color: var(--red); border-color: var(--red); }
+.days button.on small { color: var(--red); }
 
 /* 관리자 대시보드 */
 .live { display: flex; align-items: center; gap: 8px; }

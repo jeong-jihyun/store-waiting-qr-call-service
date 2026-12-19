@@ -325,7 +325,8 @@ export interface NewWaitingInput {
 export type AddResult = { ok: true; waiting: Waiting } | { ok: false; reason: "CLOSED" | "PAUSED" | "FULL" | "DUPLICATE" | "HOLIDAY" | "HOURS"; waiting?: Waiting };
 
 export function isClosedToday(settings: StoreSettings, now = new Date()) {
-  return settings.closedDays.includes(now.getDay());
+  // 휴대폰 시간대와 관계없이 한국 시간 요일로 판단(서버와 같은 기준)
+  return settings.closedDays.includes(new Date(now.getTime() + 9 * 3600000).getUTCDay());
 }
 
 export function addWaiting(input: NewWaitingInput, storeId = currentStoreId()): AddResult {
