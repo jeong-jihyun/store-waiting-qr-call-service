@@ -431,3 +431,13 @@ h1, h2, h3, p { margin: 0; }
 /* 손님 접수: 인원 선택을 가운데로 */
 .guest .stepper { justify-content: center; gap: 20px; }
 .guest .stepper b { min-width: 72px; }
+
+/* 매장 호출 화면: 스캐너 연결·사용 여부 */
+.scanner-status { flex: 1 1 100%; display: grid; gap: 6px; min-width: 0; }
+.scanner-row { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; }
+.scanner-row b { flex: none; max-width: 45%; }
+.scanner-row .sub { flex: 1 1 auto; min-width: 0; text-align: right; }
+.scanner-row.warn b { color: var(--red); }
+.dot.idle { background: #f2b544; }
+.scanner-row.warn { flex-wrap: wrap; }
+.scanner-row.warn .sub { flex-basis: 100%; text-align: left; white-space: normal; padding-left: 16px; }

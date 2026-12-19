@@ -11,6 +11,8 @@ import { StatusChip } from "@/components/ui.tsx";
 import { smsHref } from "@/lib/sms.ts";
 import { TvGuide } from "@/components/TvGuide.tsx";
 import { AutoSms } from "@/components/AutoSms.tsx";
+import { ScannerStatus } from "@/components/ScannerStatus.tsx";
+import { inApp } from "@/lib/appBridge.ts";
 
 export default function StorePage() {
   const s = useDemo();
@@ -48,7 +50,7 @@ export default function StorePage() {
   const storeId = s?.storeId;
   useEffect(() => {
     if (!storeId) return;
-    const beat = () => heartbeat("STORE", "매장 호출 화면", navigator.userAgent.includes("wv") ? "Android 앱" : "웹 브라우저", storeId);
+    const beat = () => heartbeat("STORE", "매장 호출 화면", inApp() ? "매장 앱" : "웹 브라우저", storeId);
     beat();
     const t = setInterval(beat, 30000);
     return () => clearInterval(t);
@@ -146,10 +148,15 @@ export default function StorePage() {
 
       <section className="card" style={{ marginBottom: "var(--gap)" }}>
         <div className="scan-bar">
-          <div className="small" style={{ flex: "1 1 100%", display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-            <span className={`dot ${lastScan ? "on" : ""}`} aria-hidden />
-            <span className="ellipsis">{lastScan ? `${SOURCE_LABEL[lastScan.source]} 입력 받음 · ${hm(lastScan.at)}` : "대기표 QR 스캔 대기 중 · 핸드 스캐너로 바로 찍으세요"}</span>
-          </div>
+          <ScannerStatus
+            storeId={s.storeId}
+            lastScan={lastScan}
+            now={now}
+            seen={s.all.devices
+              .filter((d) => d.storeId === s.storeId && d.kind === "SCANNER")
+              .sort((x, y) => y.lastSeen - x.lastSeen)
+              .map((d) => ({ name: d.detail || d.name, lastSeen: d.lastSeen }))[0]}
+          />
           <input
             className="input"
             data-scan-target="true"

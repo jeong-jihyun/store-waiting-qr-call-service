@@ -3,5 +3,6 @@ export default {
   setupDataWedge: () => false,
   sendSms: async () => false,
   isAvailable: () => false,
+  getDevices: () => ({ scanners: [], dataWedge: false, unsupported: true }),
   addListener: () => ({ remove() {} }),
 };

@@ -5,7 +5,9 @@ import ExpoModulesCore
 public class NextcallNativeModule: Module {
   public func definition() -> ModuleDefinition {
     Name("NextcallNative")
-    Events("onScan")
+    Events("onScan", "onDevices")
+    // 아이폰은 연결된 블루투스 키보드 목록을 앱에 알려 주지 않음 → 스캔이 들어오면 웹이 표시
+    Function("getDevices") { () -> [String: Any] in ["scanners": [], "dataWedge": false, "unsupported": true] }
     Function("setupDataWedge") { () -> Bool in false }
     AsyncFunction("sendSms") { (phone: String, text: String) -> Bool in
       return false

@@ -39,6 +39,16 @@ export default function App() {
     return () => sub.remove();
   }, [toWeb]);
 
+  // 스캐너 연결 상태: 연결·끊김이 바뀔 때마다 웹 화면에 알림(웹은 window.__NEXTCALL_DEVICES__ 로도 확인)
+  const sendDevices = useCallback(
+    (d: object) => toWeb(`window.__NEXTCALL_DEVICES__=${JSON.stringify(d)};window.onAppDevices&&window.onAppDevices(window.__NEXTCALL_DEVICES__)`),
+    [toWeb],
+  );
+  useEffect(() => {
+    const sub = NextcallNative.addListener("onDevices", (e) => sendDevices(e));
+    return () => sub.remove();
+  }, [sendDevices]);
+
   // 카메라(QR 읽기) 권한: 처음 한 번 묻기
   useEffect(() => {
     if (Platform.OS === "android") PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA).catch(() => {});
@@ -63,6 +73,13 @@ export default function App() {
         m = JSON.parse(e.nativeEvent.data);
       } catch {
         return;
+      }
+      if (m.type === "devices") {
+        try {
+          return sendDevices(NextcallNative.getDevices());
+        } catch {
+          return;
+        }
       }
       if (m.type === "smsPermission") {
         if (Platform.OS !== "android") return reply({ type: "smsPermission", granted: false, reason: "아이폰은 자동 문자를 지원하지 않아요" });
@@ -139,6 +156,11 @@ export default function App() {
         )}
         injectedJavaScriptBeforeContentLoaded={`window.__NEXTCALL_APP__=${JSON.stringify({ platform: Platform.OS, sms: Platform.OS === "android" })};true;`}
         onMessage={onMessage}
+        onLoadEnd={() => {
+          try {
+            sendDevices(NextcallNative.getDevices());
+          } catch {}
+        }}
         onShouldStartLoadWithRequest={onNav}
         onNavigationStateChange={(n: { canGoBack: boolean; url: string }) => (canBack.current = n.canGoBack && n.url.startsWith(ORIGIN) && !n.url.endsWith("/store"))}
         onError={() => setFailed(true)}
