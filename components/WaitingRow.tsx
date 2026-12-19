@@ -4,6 +4,7 @@ import { CALLING, QUEUED, STATUS_LABEL, StoreSettings, Waiting, aheadCount, form
 import { callWaiting, changeStatus, enterByScan, useDemo } from "@/lib/data.ts";
 import { Icon, Sheet, StatusChip, attempt, hm, mins } from "./ui.tsx";
 import { FixTools } from "./FixTools.tsx";
+import { smsHref } from "@/lib/sms.ts";
 
 const run = (fn: () => unknown, ok: string) => attempt(fn, ok);
 
@@ -147,6 +148,11 @@ export function WaitingRow({ w, settings, now, ahead, compact }: { w: Waiting; s
               </a>
             ) : (
               w.phoneMasked
+            )}
+            {w.phone && smsHref(w, settings) && (
+              <a href={smsHref(w, settings)!} style={{ color: "var(--brand-ink)", fontWeight: 700, textDecoration: "underline", marginLeft: 10 }}>
+                문자 보내기
+              </a>
             )}
           </dd>
           <dt>알림 동의</dt>

@@ -8,6 +8,7 @@ import { armAudio, chime } from "@/lib/alerts.ts";
 import { Icon, Loading, ScreenHead, Sheet, attempt, hm, mins, toast } from "@/components/ui.tsx";
 import { WaitingActions, WaitingRow } from "@/components/WaitingRow.tsx";
 import { StatusChip } from "@/components/ui.tsx";
+import { smsHref } from "@/lib/sms.ts";
 
 export default function StorePage() {
   const s = useDemo();
@@ -170,6 +171,11 @@ export default function StorePage() {
                 </p>
               )}
               <WaitingActions w={w} settings={s.settings} now={now} big />
+              {smsHref(w, s.settings) && (
+                <a className="btn block" style={{ marginTop: 8 }} href={smsHref(w, s.settings)!}>
+                  {w.number}번에게 문자 보내기
+                </a>
+              )}
             </section>
           );
         })}
