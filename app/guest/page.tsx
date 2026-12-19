@@ -120,6 +120,11 @@ function JoinForm({ s, onJoined }: { s: StoreView; onJoined: (id: string) => voi
     if (!privacy) e.privacy = "개인정보 처리 안내를 확인해 주세요.";
     setErr(e);
     if (e.phone || e.privacy) return;
+    // 알림 동의 시: 버튼을 누른 그 순간에 휴대폰 알림 허용을 물어본다(브라우저는 누름 직후에만 허용 창을 띄움)
+    let wantPush = false;
+    if (notify && LIVE && pushState() === "off") {
+      wantPush = (await Notification.requestPermission().catch(() => "default")) === "granted";
+    } else if (notify && LIVE && pushState() === "on") wantPush = true;
     setBusy(true);
     let r;
     try {
@@ -130,7 +135,8 @@ function JoinForm({ s, onJoined }: { s: StoreView; onJoined: (id: string) => voi
     }
     setBusy(false);
     if (r.ok) {
-      toast(`${r.waiting.number}번으로 접수됐어요`);
+      toast(`${r.waiting.number}번으로 접수됐어요${wantPush ? " · 알림을 켰어요" : ""}`);
+      if (wantPush) await enablePush(s.storeId, r.waiting.id).catch(() => toast("알림 연결에 실패했어요. 대기표 화면에서 '알림 켜기'를 눌러 주세요"));
       return onJoined(r.waiting.id);
     }
     if (r.reason === "DUPLICATE" && r.waiting) {
@@ -190,7 +196,7 @@ function JoinForm({ s, onJoined }: { s: StoreView; onJoined: (id: string) => voi
           <span>
             (선택) 곧 차례·호출 알림 받기
             <br />
-            <span className="sub small">동의하지 않으면 이 화면에서 직접 확인해 주세요.</span>
+            <span className="sub small">접수할 때 휴대폰 알림 허용을 물어봐요. 허용하면 화면을 꺼 두어도 알림이 와요.</span>
           </span>
         </label>
       </div>
