@@ -79,6 +79,7 @@ jobs:
       - name: 시뮬레이터용 빌드(서명 없이 코드 확인)
         working-directory: mobile/ios
         run: |
+          set -o pipefail
           WS=$(ls -d *.xcworkspace | head -1)
           SCHEME=$(basename "$WS" .xcworkspace)
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40
