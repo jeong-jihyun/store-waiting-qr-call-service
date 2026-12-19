@@ -367,3 +367,5 @@ h1, h2, h3, p { margin: 0; }
 .days-bars .bar { max-width: 40px; }
 .bar-total { position: relative; width: 100%; background: var(--green-bg) !important; border-radius: 6px 6px 2px 2px; display: flex !important; align-items: flex-end; overflow: hidden; }
 .bar-total > i { width: 100%; background: var(--brand); display: block; border-radius: 0; }
+.pick-row { width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.pick-row:first-child { border-top: 0; }

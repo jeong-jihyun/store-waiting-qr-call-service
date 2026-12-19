@@ -31,7 +31,9 @@ export async function POST(req: Request) {
         case "join": {
           const p = planJoin(store, today, { party: Number(b.party), phone, note: String(b.note ?? ""), source: "STAFF", notifyConsent: false, phoneHash, ticket, storeId }, now);
           if (!p.ok) throw new HttpError(409, p.reason === "DUPLICATE" ? `이미 ${p.existing?.number}번으로 대기 중이에요.` : "등록할 수 없어요.");
-          return { list: [...today, p.waiting], store: p.store, result: { number: p.waiting.number } };
+          // 대기 없이 온 손님: 등록과 동시에 입장 처리(기록용)
+          const added = b.enterNow ? transition(transition(p.waiting, "CALLED", "STAFF", now, "바로 입장"), "ENTERED", "STAFF", now, `대기 없이 바로 입장 · ${by}`) : p.waiting;
+          return { list: [...today, { ...added, day: p.waiting.day }], store: p.store, result: { number: p.waiting.number } };
         }
         case "status": {
           const to = String(b.to) as Status;
@@ -53,7 +55,8 @@ export async function POST(req: Request) {
               if (y.status === "DEFERRED") y = transition(y, "WAITING", "STAFF", now);
               if (QUEUED.includes(y.status)) y = transition(y, "CALLED", "STAFF", now, "스캔 입장");
               if (!CALLING.includes(y.status)) return transition(y, "ENTERED", "STAFF", now); // 규칙 위반 시 409
-              return transition(y, "ENTERED", "STAFF", now, `대기표 스캔(${String(b.source ?? "")}) · ${by}`);
+              const src = String(b.source ?? "");
+              return transition(y, "ENTERED", "STAFF", now, `${src.startsWith("직원") ? src : `대기표 스캔(${src})`} · ${by}`);
             }),
             result: { number: cur.number },
           };

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
-import { CALLING, QUEUED, STATUS_LABEL, StoreSettings, Waiting } from "@/lib/queue.ts";
-import { callWaiting, changeStatus } from "@/lib/data.ts";
+import { CALLING, QUEUED, STATUS_LABEL, StoreSettings, Waiting, aheadCount } from "@/lib/queue.ts";
+import { callWaiting, changeStatus, enterByScan, useDemo } from "@/lib/data.ts";
 import { Icon, Sheet, StatusChip, attempt, hm, mins } from "./ui.tsx";
 import { FixTools } from "./FixTools.tsx";
 
@@ -9,7 +9,9 @@ const run = (fn: () => unknown, ok: string) => attempt(fn, ok);
 
 export function WaitingActions({ w, settings, now, compact, big }: { w: Waiting; settings: StoreSettings; now: number; compact?: boolean; big?: boolean }) {
   const sz = big ? "btn" : "btn sm";
-  const [confirm, setConfirm] = useState<null | "NO_SHOW" | "CANCEL">(null);
+  const [confirm, setConfirm] = useState<null | "NO_SHOW" | "CANCEL" | "ENTER">(null);
+  const s = useDemo();
+  const ahead = s && QUEUED.includes(w.status) ? aheadCount(s.waitings, w.id) : 0;
   const elapsed = w.calledAt ? mins(w.calledAt, now) : 0;
   return (
     <>
@@ -21,6 +23,9 @@ export function WaitingActions({ w, settings, now, compact, big }: { w: Waiting;
                 취소
               </button>
             )}
+            <button className={sz} onClick={() => (ahead ? setConfirm("ENTER") : run(() => enterByScan(w.id, "직원 바로 입장"), `${w.number}번 입장 완료`))}>
+              입장
+            </button>
             <button className={`${sz} primary`} onClick={() => run(() => callWaiting(w.id), `${w.number}번을 호출했어요`)}>
               호출
             </button>
@@ -61,6 +66,23 @@ export function WaitingActions({ w, settings, now, compact, big }: { w: Waiting;
             }}
           >
             미응답 확정
+          </button>
+        </div>
+      </Sheet>
+      <Sheet open={confirm === "ENTER"} onClose={() => setConfirm(null)} title={`${w.number}번을 바로 입장시킬까요?`}>
+        <p className="sub">아직 호출 전이고 앞에 {ahead}팀이 있어요. 호출 없이 바로 입장 처리하면 이력에 '직원 바로 입장'으로 남아요.</p>
+        <div className="btns">
+          <button className="btn" onClick={() => setConfirm(null)}>
+            돌아가기
+          </button>
+          <button
+            className="btn primary"
+            onClick={() => {
+              setConfirm(null);
+              run(() => enterByScan(w.id, "직원 바로 입장"), `${w.number}번 입장 완료`);
+            }}
+          >
+            바로 입장
           </button>
         </div>
       </Sheet>

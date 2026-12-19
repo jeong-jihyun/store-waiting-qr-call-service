@@ -79,14 +79,18 @@ export const moveWaiting = (id: string, index: number, reason: string) =>
 
 export type AddResult = { ok: true; waiting: Pick<Waiting, "id" | "number"> } | { ok: false; reason: "CLOSED" | "PAUSED" | "FULL" | "DUPLICATE" | "HOLIDAY" | "HOURS" | "INVALID"; waiting?: Pick<Waiting, "id" | "number"> };
 
-export async function addWaiting(input: NewWaitingInput, storeId: string): Promise<AddResult> {
-  if (!LIVE) return demo.addWaiting(input, storeId);
+export async function addWaiting(input: NewWaitingInput & { enterNow?: boolean }, storeId: string): Promise<AddResult> {
+  if (!LIVE) {
+    const r = demo.addWaiting(input, storeId);
+    if (r.ok && input.enterNow) demo.enterByScan(r.waiting.id, "대기 없이 바로 입장");
+    return r;
+  }
   if (input.source === "QR") {
     const r = await live.guestJoin(storeId, input);
     if (r.ok) return { ok: true, waiting: { id: r.ticket, number: r.number } };
     return { ok: false, reason: r.reason, waiting: "ticket" in r && r.ticket ? { id: r.ticket, number: r.number! } : undefined };
   }
-  const r = await live.action(storeId, { op: "join", party: input.party, phone: input.phone, note: input.note });
+  const r = await live.action(storeId, { op: "join", party: input.party, phone: input.phone, note: input.note, enterNow: !!input.enterNow });
   return { ok: true, waiting: { id: "", number: r.number ?? 0 } };
 }
 export const guestCancel = (id: string, storeId: string) => (LIVE ? live.guestTicket(storeId, id, "cancel") : sync(() => demo.guestCancel(id)));

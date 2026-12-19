@@ -7,6 +7,7 @@ import { CameraScanner } from "@/components/CameraScanner.tsx";
 import { armAudio, chime } from "@/lib/alerts.ts";
 import { Icon, Loading, ScreenHead, Sheet, attempt, hm, mins, toast } from "@/components/ui.tsx";
 import { WaitingActions, WaitingRow } from "@/components/WaitingRow.tsx";
+import { StatusChip } from "@/components/ui.tsx";
 
 export default function StorePage() {
   const s = useDemo();
@@ -15,6 +16,7 @@ export default function StorePage() {
   const [camera, setCamera] = useState(false);
   const [manual, setManual] = useState("");
   const [result, setResult] = useState<ScanResult | null>(null);
+  const [pick, setPick] = useState<Waiting[] | null>(null);
   const [lastScan, setLastScan] = useState<{ at: number; source: ScanSource } | null>(null);
   useEffect(() => {
     if (result?.kind !== "ok") return;
@@ -29,7 +31,7 @@ export default function StorePage() {
     if (!s) return;
     const ids = new Set(s.waitings.map((w) => w.id));
     if (known.current) {
-      const fresh = s.waitings.filter((w) => !known.current!.has(w.id) && Date.now() - w.createdAt < 60000);
+      const fresh = s.waitings.filter((w) => !known.current!.has(w.id) && Date.now() - w.createdAt < 60000 && !FINISHED.includes(w.status));
       if (fresh.length) {
         chime(false);
         toast(`새 손님 ${fresh.map((w) => `${w.number}번`).join(", ")} 접수`);
@@ -55,8 +57,13 @@ export default function StorePage() {
     if (source === "APP" || source === "HID") heartbeat("SCANNER", "핸드 스캐너", detail || SOURCE_LABEL[source], s.storeId);
     // 대기번호 직접 입력(숫자 1~4자리)
     if (source === "MANUAL" && /^\d{1,4}$/.test(raw)) {
-      const w = s.waitings.filter((x) => x.number === Number(raw)).sort((a, b) => b.createdAt - a.createdAt)[0];
-      return w ? decide(w, source) : setResult({ kind: "error", title: `${raw}번 대기가 없어요` });
+      // 대기번호 또는 전화 뒷자리 4자리로 찾기(진행 중인 대기 우선)
+      const active = s.waitings.filter((x) => !FINISHED.includes(x.status));
+      const hits = active.filter((x) => x.number === Number(raw) || (raw.length === 4 && x.phoneLast4 === raw));
+      if (hits.length === 1) return decide(hits[0], source);
+      if (hits.length > 1) return setPick(hits);
+      const done = s.waitings.filter((x) => x.number === Number(raw)).sort((a, b) => b.createdAt - a.createdAt)[0];
+      return done ? decide(done, source) : setResult({ kind: "error", title: `${raw}에 맞는 대기가 없어요`, desc: "대기번호나 전화번호 뒤 4자리를 다시 확인해 주세요." });
     }
     const token = parseTicket(raw);
     if (!token) {
@@ -128,7 +135,7 @@ export default function StorePage() {
           <input
             className="input"
             data-scan-target="true"
-            placeholder="대기번호 또는 QR 내용 입력"
+            placeholder="대기번호 · 전화 뒤 4자리 · QR 내용"
             value={manual}
             onChange={(e) => setManual(e.target.value)}
             onKeyDown={(e) => {
@@ -137,7 +144,7 @@ export default function StorePage() {
                 setManual("");
               }
             }}
-            aria-label="대기번호 또는 QR 직접 입력"
+            aria-label="대기번호, 전화 뒤 4자리 또는 QR 직접 입력"
           />
           <button className="btn" onClick={() => setCamera(true)}>
             <Icon name="qr" />
@@ -209,7 +216,21 @@ export default function StorePage() {
           )}
         </section>
       </div>
-      <AddSheet open={adding} onClose={() => setAdding(false)} storeId={s.storeId} />
+      <AddSheet open={adding} onClose={() => setAdding(false)} storeId={s.storeId} onDone={(num, entered) => setResult({ kind: "ok", num, title: entered ? `${num}번 바로 입장 처리했어요` : `${num}번으로 등록했어요`, desc: entered ? "대기 없이 입장한 손님으로 기록돼요." : "휴대폰이 없는 손님에게는 이 번호를 말로 알려 주세요. 호출할 때 번호로 불러 주세요." })} />
+      <Sheet open={!!pick} onClose={() => setPick(null)} title="어느 손님인가요?">
+        <div className="list">
+          {pick?.map((w) => (
+            <button key={w.id} className="row pick-row" onClick={() => { setPick(null); decide(w, "MANUAL"); }}>
+              <StatusChip status={w.status} />
+              <span className="body title num">{w.number}번 · {w.party}명</span>
+              <span className="sub small num">{w.phoneMasked}</span>
+            </button>
+          ))}
+        </div>
+        <div className="btns">
+          <button className="btn" onClick={() => setPick(null)}>닫기</button>
+        </div>
+      </Sheet>
       <Sheet open={camera} onClose={() => setCamera(false)} title="카메라로 대기표 읽기">
         {camera && (
           <CameraScanner
@@ -224,7 +245,7 @@ export default function StorePage() {
       <Sheet open={!!result} onClose={() => setResult(null)} title={result?.kind === "ok" ? "입장 처리했어요" : result?.kind === "confirm" ? "확인이 필요해요" : "처리하지 못했어요"}>
         {result && (
           <div className="scan-result">
-            {result.w && <div className="big num">{result.w.number}번</div>}
+            {(result.w || result.num) && <div className="big num">{result.w?.number ?? result.num}번</div>}
             <p style={{ fontWeight: 700, marginTop: 6 }}>{result.title}</p>
             {result.desc && <p className="sub small" style={{ marginTop: 4 }}>{result.desc}</p>}
           </div>
@@ -259,22 +280,26 @@ export default function StorePage() {
   );
 }
 
-type ScanResult = { kind: "ok" | "error" | "confirm"; title: string; desc?: string; w?: Waiting; source?: ScanSource };
+type ScanResult = { kind: "ok" | "error" | "confirm"; title: string; desc?: string; w?: Waiting; num?: number; source?: ScanSource };
 
-function AddSheet({ open, onClose, storeId }: { open: boolean; onClose: () => void; storeId: string }) {
+function AddSheet({ open, onClose, storeId, onDone }: { open: boolean; onClose: () => void; storeId: string; onDone: (num: number, entered: boolean) => void }) {
   const [party, setParty] = useState(2);
   const [phone, setPhone] = useState("");
   const [err, setErr] = useState("");
-  const submit = async () => {
+  const [busy, setBusy] = useState(false);
+  const submit = async (enterNow: boolean) => {
     if (phone && !isValidPhone(phone)) return setErr("휴대폰 번호 형식을 확인해 주세요.");
     let r;
+    setBusy(true);
     try {
-      r = await addWaiting({ party, phone, note: "", source: "STAFF", notifyConsent: false }, storeId);
+      r = await addWaiting({ party, phone, note: "", source: "STAFF", notifyConsent: false, enterNow }, storeId);
     } catch (e) {
+      setBusy(false);
       return setErr((e as Error).message);
     }
+    setBusy(false);
     if (!r.ok) return setErr(r.reason === "DUPLICATE" ? `이미 ${r.waiting?.number}번으로 대기 중이에요.` : "등록할 수 없어요.");
-    toast(`${r.waiting.number}번으로 등록했어요`);
+    onDone(r.waiting.number, enterNow);
     setPhone("");
     setErr("");
     setParty(2);
@@ -282,6 +307,7 @@ function AddSheet({ open, onClose, storeId }: { open: boolean; onClose: () => vo
   };
   return (
     <Sheet open={open} onClose={onClose} title="현장 손님 등록">
+      <p className="sub small" style={{ marginBottom: 12 }}>줄이 없으면 '바로 입장', 기다려야 하면 '대기 등록'을 눌러 주세요.</p>
       <div className="stack">
         <div className="field">
           <label>인원</label>
@@ -292,14 +318,14 @@ function AddSheet({ open, onClose, storeId }: { open: boolean; onClose: () => vo
           </div>
         </div>
         <div className="field">
-          <label htmlFor="ph">연락처(선택)</label>
+          <label htmlFor="ph">연락처(선택 · 휴대폰이 없으면 비워 두세요)</label>
           <input id="ph" className={`input ${err ? "error" : ""}`} inputMode="tel" placeholder="010-0000-0000" value={phone} onChange={(e) => setPhone(e.target.value)} />
         </div>
         {err && <p className="err">{err}</p>}
       </div>
       <div className="btns">
-        <button className="btn" onClick={onClose}>닫기</button>
-        <button className="btn primary" onClick={submit}>등록</button>
+        <button className="btn" disabled={busy} onClick={() => submit(true)}>바로 입장</button>
+        <button className="btn primary" disabled={busy} onClick={() => submit(false)}>대기 등록</button>
       </div>
     </Sheet>
   );

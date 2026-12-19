@@ -291,7 +291,7 @@ export function enterByScan(id: string, source: string) {
     let x = w;
     if (x.status === "DEFERRED") x = transition(x, "WAITING", "STAFF", now);
     if (QUEUED.includes(x.status)) x = transition(x, "CALLED", "STAFF", now, "스캔 입장");
-    return transition(x, "ENTERED", "STAFF", now, `대기표 스캔(${source})`);
+    return transition(x, "ENTERED", "STAFF", now, source.startsWith("직원") || source.startsWith("대기 없이") ? source : `대기표 스캔(${source})`);
   });
 }
 
