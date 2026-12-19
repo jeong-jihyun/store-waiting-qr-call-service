@@ -31,6 +31,9 @@ export default function Start() {
           </Link>
         ))}
       </div>
+      <Link href="/app" className="btn block" style={{ marginTop: 12 }}>
+        매장 직원용 앱 내려받기
+      </Link>
       <p className="demo-bar" style={{ marginTop: 20 }}>
         {process.env.NEXT_PUBLIC_DATA_MODE === "live"
           ? "손님은 매장 입구 QR로 들어와요. 직원·관리자 화면은 구글 로그인 후 쓸 수 있어요."

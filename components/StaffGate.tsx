@@ -2,6 +2,7 @@
 // 직원 화면 입구: 실서비스에서는 로그인 → (매장이 없으면) 매장 만들기 또는 초대 코드 입력
 import { ReactNode, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { inApp } from "@/lib/appBridge.ts";
 import { LIVE, addStore, joinByCode, selectStore } from "@/lib/data.ts";
 import { getAuthError, logout, signInGoogle, useAuth, useStaffState, useStoresLoaded } from "@/lib/live.ts";
 import { Loading, Logo, attempt, toast } from "./ui.tsx";
@@ -20,6 +21,8 @@ function LiveGate({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const path = usePathname() || "/store";
   const [providers, setProviders] = useState({ kakao: false, naver: false });
+  const [app, setApp] = useState(false);
+  useEffect(() => setApp(inApp()), []);
   useEffect(() => {
     fetch("/api/auth/providers")
       .then((r) => r.json())
@@ -49,9 +52,12 @@ function LiveGate({ children }: { children: ReactNode }) {
               네이버로 로그인
             </a>
           )}
-          <button className="btn block" onClick={() => attempt(signInGoogle)}>
-            Google 계정으로 로그인
-          </button>
+          {/* 구글은 앱 안 웹 화면(WebView) 로그인을 막아서 매장 앱에서는 카카오·네이버만 보여 줌 */}
+          {!app && (
+            <button className="btn block" onClick={() => attempt(signInGoogle)}>
+              Google 계정으로 로그인
+            </button>
+          )}
           {getAuthError() && <p className="err">{getAuthError()}</p>}
           <p className="sub small">처음 로그인한 방식으로 계속 로그인해 주세요. 방식마다 다른 계정이라, 다른 방식으로 들어오면 매장 초대 코드가 다시 필요해요.</p>
         </section>

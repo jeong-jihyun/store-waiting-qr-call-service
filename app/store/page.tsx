@@ -10,6 +10,7 @@ import { WaitingActions, WaitingRow } from "@/components/WaitingRow.tsx";
 import { StatusChip } from "@/components/ui.tsx";
 import { smsHref } from "@/lib/sms.ts";
 import { TvGuide } from "@/components/TvGuide.tsx";
+import { AutoSms } from "@/components/AutoSms.tsx";
 
 export default function StorePage() {
   const s = useDemo();
@@ -212,6 +213,8 @@ export default function StorePage() {
         >
           {next ? `다음 손님 호출 · ${next.number}번 ${next.party}명` : "기다리는 손님이 없어요"}
         </button>
+
+        <AutoSms storeId={s.storeId} waitings={s.waitings} settings={s.settings} />
 
         <section className="card" style={{ order: 9 }}>
           <div className="card-title">

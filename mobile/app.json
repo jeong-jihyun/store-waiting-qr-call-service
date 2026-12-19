@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "곧차례 매장",
+    "slug": "nextcall-store",
+    "scheme": "nextcallstore",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "kr.nextcall.store",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "손님 대기표 QR을 카메라로 읽을 때 사용해요.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "kr.nextcall.store",
+      "versionCode": 1,
+      "permissions": ["android.permission.CAMERA", "android.permission.SEND_SMS"],
+      "adaptiveIcon": {
+        "backgroundColor": "#ff8a42",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      ["expo-build-properties", { "android": { "usesCleartextTraffic": false } }]
+    ],
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

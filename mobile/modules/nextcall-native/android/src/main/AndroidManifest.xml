@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- 매장 휴대폰으로 손님에게 문자 보내기(자동 발송을 켠 기기만 실제로 사용) -->
+  <uses-permission android:name="android.permission.SEND_SMS" />
+  <uses-feature android:name="android.hardware.telephony" android:required="false" />
+</manifest>
