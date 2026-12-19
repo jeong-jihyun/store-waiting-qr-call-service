@@ -428,3 +428,6 @@ h1, h2, h3, p { margin: 0; }
 .guide-faq dd { margin: 0; color: var(--sub); font-size: 14px; line-height: 1.55; }
 .seg.seg-fit { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; }
 .seg.seg-fit button { padding: 0 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 손님 접수: 인원 선택을 가운데로 */
+.guest .stepper { justify-content: center; gap: 20px; }
+.guest .stepper b { min-width: 72px; }
