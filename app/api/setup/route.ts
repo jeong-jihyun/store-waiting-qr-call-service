@@ -20,6 +20,31 @@ export async function GET(req: Request) {
       const r = await getSecurityRules(getApps()[0]).releaseFirestoreRulesetFromSource(source);
       return json({ ok: true, ruleset: r.name });
     }
+    // 매장 점검(읽기 전용, 전화번호 등 개인정보 제외): ?op=inspect&name=매장이름
+    if (op === "inspect") {
+      const name = (u.searchParams.get("name") ?? "").trim();
+      const snap = await db().collection("stores").get();
+      const out = [];
+      for (const d of snap.docs) {
+        const st = d.data() as { settings?: Record<string, unknown>; nextNumber?: number; day?: string; session?: string; members?: Record<string, string>; createdAt?: number };
+        if (name && !String(st.settings?.storeName ?? "").includes(name)) continue;
+        const w = await d.ref.collection("waitings").orderBy("createdAt", "desc").limit(30).get();
+        const board = await d.ref.collection("public").doc("board").get();
+        out.push({
+          id: d.id,
+          settings: { ...st.settings, media: st.settings?.media ? "(설정 있음)" : undefined },
+          nextNumber: st.nextNumber,
+          day: st.day,
+          session: st.session ?? null,
+          members: Object.values(st.members ?? {}),
+          createdAt: st.createdAt,
+          recentWaitings: w.docs.map((x) => ({ number: x.get("number"), status: x.get("status"), source: x.get("source"), day: x.get("day"), session: x.get("session") ?? null, createdAt: x.get("createdAt") })),
+          boardUpdatedAt: board.get("updatedAt") ?? null,
+          boardQueued: board.get("counts")?.queued ?? null,
+        });
+      }
+      return json({ ok: true, now: Date.now(), kstDay: kstDay(Date.now()), stores: out });
+    }
     if (op === "ping") {
       const t = Date.now();
       await db().collection("_health").doc("ping").set({ at: t });
