@@ -19,11 +19,9 @@ export function WaitingActions({ w, settings, now, compact, big }: { w: Waiting;
       <div className="actions">
         {QUEUED.includes(w.status) && (
           <>
-            {!compact && (
-              <button className={`${sz} danger`} onClick={() => setConfirm("CANCEL")}>
-                취소
-              </button>
-            )}
+            <button className={`${sz} danger`} onClick={() => setConfirm("CANCEL")}>
+              취소
+            </button>
             <button className={sz} onClick={() => run(() => enterByScan(w.id, "직원 바로 입장"), ahead ? `${w.number}번 입장 완료 · 잘못 눌렀다면 아래 '최근 처리'에서 되돌리기` : `${w.number}번 입장 완료`)}>
               입장
             </button>
@@ -42,6 +40,9 @@ export function WaitingActions({ w, settings, now, compact, big }: { w: Waiting;
                 재호출
               </button>
             )}
+            <button className={`${sz} danger`} onClick={() => setConfirm("CANCEL")}>
+              취소
+            </button>
             <button className={`${sz} primary`} onClick={() => run(() => changeStatus(w.id, "ENTERED"), `${w.number}번 입장 완료`)}>
               입장
             </button>
@@ -88,7 +89,7 @@ export function WaitingActions({ w, settings, now, compact, big }: { w: Waiting;
         </div>
       </Sheet>
       <Sheet open={confirm === "CANCEL"} onClose={() => setConfirm(null)} title={`${w.number}번 대기를 취소할까요?`}>
-        <p className="sub">손님 요청 등으로 대기를 취소해요. 취소한 대기는 되돌릴 수 없어요.</p>
+        <p className="sub">손님 요청 등으로 대기를 취소해요. 취소한 대기는 되돌릴 수 없고, 손님이 다시 오면 새로 접수해야 해요.</p>
         <div className="btns">
           <button className="btn" onClick={() => setConfirm(null)}>
             돌아가기
@@ -129,7 +130,7 @@ export function WaitingRow({ w, settings, now, ahead, compact }: { w: Waiting; s
           {w.note ? ` · ${w.note}` : ""}
         </div>
       </div>
-      {compact && !QUEUED.includes(w.status) ? <span className="sub small" aria-hidden>처리 ›</span> : <WaitingActions w={w} settings={settings} now={now} compact={compact} />}
+      {compact && !QUEUED.includes(w.status) && !CALLING.includes(w.status) ? <span className="sub small" aria-hidden>처리 ›</span> : <WaitingActions w={w} settings={settings} now={now} compact={compact} />}
       <Sheet open={open} onClose={() => setOpen(false)} title={`${w.number}번 · ${w.party}명`}>
         <dl className="kv">
           <dt>상태</dt>

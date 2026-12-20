@@ -74,7 +74,7 @@ h1, h2, h3, p { margin: 0; }
 /* 매장 호출 화면 */
 .now-calling { text-align: center; padding: 22px 18px; }
 .now-calling .big { font-size: 52px; font-weight: 900; letter-spacing: -0.03em; line-height: 1.1; color: var(--red); }
-.now-calling .actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 16px; }
+.now-calling .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; margin-top: 16px; }
 .next-btn { min-height: 64px; font-size: 18px; border-radius: 16px; }
 
 /* 매장 TV 화면 */

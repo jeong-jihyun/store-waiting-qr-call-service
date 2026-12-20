@@ -7,6 +7,7 @@ const mk = (n: number): Waiting => ({ id: `w${n}`, storeId: "s1", ticket: `T${n}
 
 test("허용되지 않은 전이는 409 오류", () => {
   assert.equal(canTransition("ENTERED", "CALLED"), false);
+  assert.equal(canTransition("CALLED", "CANCELLED"), true); // 호출 중에도 직원이 취소 가능
   assert.throws(() => transition({ ...mk(1), status: "NO_SHOW" }, "CALLED", "STAFF", 0), TransitionError);
 });
 test("호출 후 입장은 종료 시각 기록", () => {

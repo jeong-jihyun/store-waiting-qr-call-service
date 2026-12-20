@@ -37,7 +37,7 @@ export const STATUS_TONE: Record<Status, "blue" | "orange" | "red" | "green" | "
 export const TRANSITIONS: Record<Status, Status[]> = {
   WAITING: ["NOTIFIED", "CALLED", "CANCELLED"],
   NOTIFIED: ["CALLED", "CANCELLED", "DEFERRED"],
-  CALLED: ["ENTERED", "NO_SHOW", "RECALLED"],
+  CALLED: ["ENTERED", "NO_SHOW", "RECALLED", "CANCELLED"],
   RECALLED: ["ENTERED", "NO_SHOW", "CANCELLED"],
   DEFERRED: ["WAITING", "CANCELLED"],
   ENTERED: [],
