@@ -43,3 +43,6 @@ yarn-error.*
 # 네이티브 폴더는 빌드 때 자동 생성(expo prebuild)
 /android
 /ios
+
+# 곧차례 전용 서명 키: 깃 액션이 GitHub Secrets 비밀번호로 만들어 저장소에 올림(비밀번호 없이는 쓸 수 없음)
+!credentials/nextcall-release.p12

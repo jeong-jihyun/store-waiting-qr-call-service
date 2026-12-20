@@ -29,7 +29,8 @@
       "predictiveBackGestureEnabled": false
     },
     "plugins": [
-      ["expo-build-properties", { "android": { "usesCleartextTraffic": false } }]
+      ["expo-build-properties", { "android": { "usesCleartextTraffic": false } }],
+      "./plugins/withReleaseSigning"
     ],
     "web": {
       "favicon": "./assets/favicon.png"

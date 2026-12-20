@@ -40,9 +40,37 @@ jobs:
       - run: npm ci
       - name: 네이티브 프로젝트 만들기
         run: npx expo prebuild --platform android --no-install
-      - name: 설치 파일(APK) 빌드
+      - name: 곧차례 전용 서명 키 준비
+        env:
+          KS_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_PW" ]; then
+            echo "::error::GitHub Secrets 에 ANDROID_KEYSTORE_PASSWORD 가 없어요. 저장소 Settings > Secrets and variables > Actions 에서 추가해 주세요."
+            exit 1
+          fi
+          if [ ! -f credentials/nextcall-release.p12 ]; then
+            # 처음 한 번: 비밀번호(Secrets)로 잠긴 전용 키를 만들어 저장소에 올림. 비밀번호 없이는 쓸 수 없음
+            mkdir -p credentials
+            keytool -genkeypair -storetype PKCS12 -keystore credentials/nextcall-release.p12 -alias nextcall \
+              -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KS_PW" -keypass "$KS_PW" \
+              -dname "CN=Gotcharye Store, O=NEXTCALL, C=KR"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -f credentials/nextcall-release.p12
+            git commit -m "chore: 곧차례 전용 서명 키 생성 [skip ci]"
+            git pull --rebase origin main && git push origin HEAD:main
+          fi
+      - name: 설치 파일(APK) 빌드(곧차례 전용 키로 서명)
         working-directory: mobile/android
+        env:
+          NEXTCALL_KEYSTORE: ${{ github.workspace }}/mobile/credentials/nextcall-release.p12
+          NEXTCALL_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon
+      - name: 서명 확인(공용 개발용 키면 실패)
+        run: |
+          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$SIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | grep -v "^WARNING" | tee /tmp/cert.txt
+          if grep -q "Android Debug" /tmp/cert.txt; then echo "::error::개발용 키로 서명됨"; exit 1; fi
       - name: 파일 이름 정리
         run: cp android/app/build/outputs/apk/release/app-release.apk ../nextcall-store.apk
       - uses: actions/upload-artifact@v4
