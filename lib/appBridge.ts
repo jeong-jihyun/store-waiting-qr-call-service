@@ -4,7 +4,7 @@
 // 웹 → 앱: window.ReactNativeWebView.postMessage(JSON)
 declare global {
   interface Window {
-    __NEXTCALL_APP__?: { platform: string; sms: boolean };
+    __NEXTCALL_APP__?: { platform: string };
     ReactNativeWebView?: { postMessage: (s: string) => void };
     onAppMessage?: (m: AppMessage) => void;
   }
@@ -14,7 +14,7 @@ export type AppMessage = { type: string; granted?: boolean; key?: string; ok?: b
 export function appInfo() {
   if (typeof window === "undefined") return null;
   if (window.__NEXTCALL_APP__) return window.__NEXTCALL_APP__;
-  if (/NextcallStoreApp/.test(navigator.userAgent)) return { platform: /android/i.test(navigator.userAgent) ? "android" : "ios", sms: /android/i.test(navigator.userAgent) };
+  if (/NextcallStoreApp/.test(navigator.userAgent)) return { platform: /android/i.test(navigator.userAgent) ? "android" : "ios" };
   return null;
 }
 export const inApp = () => !!appInfo();
@@ -29,18 +29,6 @@ export function onAppMessage(f: (m: AppMessage) => void) {
 }
 export function postToApp(msg: object) {
   window.ReactNativeWebView?.postMessage(JSON.stringify(msg));
-}
-/** 앱에 문자 보내기 권한을 요청하고 결과를 기다림 */
-export function askSmsPermission(): Promise<boolean> {
-  return new Promise((res) => {
-    const off = onAppMessage((m) => {
-      if (m.type !== "smsPermission") return;
-      off();
-      res(!!m.granted);
-    });
-    postToApp({ type: "smsPermission" });
-    setTimeout(() => (off(), res(false)), 60000);
-  });
 }
 
 // ---------- 스캐너 연결 상태(안드로이드 앱만 알 수 있음) ----------

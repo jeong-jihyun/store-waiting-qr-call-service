@@ -18,7 +18,7 @@ export default function AppDownload() {
 
       <section className="card stack">
         <h2>안드로이드</h2>
-        <p className="sub small">Zebra 스캐너(DS8178 등) 연결, 블루투스 스캐너, 카메라 QR 읽기, 이 휴대폰으로 자동 문자 보내기를 쓸 수 있어요.</p>
+        <p className="sub small">Zebra 스캐너(DS8178 등) 연결, 블루투스 스캐너, 카메라 QR 읽기, 스캐너 연결 상태 확인을 쓸 수 있어요.</p>
         <a className="btn primary block big-btn" href={APK}>
           설치 파일 내려받기 (APK)
         </a>

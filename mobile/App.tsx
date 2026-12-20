@@ -1,7 +1,6 @@
 // 곧차례 매장 앱: 매장 호출 화면(웹)을 띄우고, 스캐너·문자 같은 휴대폰 기능을 연결한다.
 // - Zebra 스캐너(DataWedge) → 웹의 window.onScanReceived(data, "ZEBRA")
 // - HANIS SM530 등 블루투스 키보드(HID/HOG) 스캐너 → 웹 화면이 키 입력으로 직접 받음
-// - 웹이 보낸 {type:"sms"} → 이 기기 요금제로 문자 발송(안드로이드, 자동 문자를 켠 기기만)
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, BackHandler, Linking, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
@@ -68,7 +67,7 @@ export default function App() {
 
   const onMessage = useCallback(
     async (e: WebViewMessageEvent) => {
-      let m: { type?: string; phone?: string; text?: string; key?: string } = {};
+      let m: { type?: string } = {};
       try {
         m = JSON.parse(e.nativeEvent.data);
       } catch {
@@ -79,22 +78,6 @@ export default function App() {
           return sendDevices(NextcallNative.getDevices());
         } catch {
           return;
-        }
-      }
-      if (m.type === "smsPermission") {
-        if (Platform.OS !== "android") return reply({ type: "smsPermission", granted: false, reason: "아이폰은 자동 문자를 지원하지 않아요" });
-        const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.SEND_SMS).catch(() => "denied");
-        return reply({ type: "smsPermission", granted: r === PermissionsAndroid.RESULTS.GRANTED });
-      }
-      if (m.type === "sms" && m.phone && m.text) {
-        try {
-          if (Platform.OS !== "android") throw new Error("아이폰은 자동 문자를 보낼 수 없어요");
-          const ok = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.SEND_SMS);
-          if (!ok) throw new Error("문자 보내기 권한이 없어요");
-          await NextcallNative.sendSms(m.phone, m.text);
-          reply({ type: "smsResult", key: m.key, ok: true });
-        } catch (err) {
-          reply({ type: "smsResult", key: m.key, ok: false, error: (err as Error).message });
         }
       }
     },
@@ -154,7 +137,7 @@ export default function App() {
             <ActivityIndicator color={BRAND} size="large" />
           </View>
         )}
-        injectedJavaScriptBeforeContentLoaded={`window.__NEXTCALL_APP__=${JSON.stringify({ platform: Platform.OS, sms: Platform.OS === "android" })};true;`}
+        injectedJavaScriptBeforeContentLoaded={`window.__NEXTCALL_APP__=${JSON.stringify({ platform: Platform.OS })};true;`}
         onMessage={onMessage}
         onLoadEnd={() => {
           try {

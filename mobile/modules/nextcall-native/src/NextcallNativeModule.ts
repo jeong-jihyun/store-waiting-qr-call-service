@@ -6,7 +6,6 @@ export type DevicesEvent = { scanners: InputScanner[]; dataWedge: boolean; unsup
 
 declare class NextcallNativeModule extends NativeModule<{ onScan: (e: ScanEvent) => void; onDevices: (e: DevicesEvent) => void }> {
   setupDataWedge(): boolean;
-  sendSms(phone: string, text: string): Promise<boolean>;
   isAvailable(): boolean;
   getDevices(): DevicesEvent;
 }

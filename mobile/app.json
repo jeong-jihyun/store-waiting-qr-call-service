@@ -18,7 +18,8 @@
     "android": {
       "package": "kr.nextcall.store",
       "versionCode": 1,
-      "permissions": ["android.permission.CAMERA", "android.permission.SEND_SMS"],
+      "permissions": ["android.permission.CAMERA"],
+      "blockedPermissions": ["android.permission.SEND_SMS"],
       "adaptiveIcon": {
         "backgroundColor": "#ff8a42",
         "foregroundImage": "./assets/android-icon-foreground.png",

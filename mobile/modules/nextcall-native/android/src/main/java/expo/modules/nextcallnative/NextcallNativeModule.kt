@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.telephony.SmsManager
 import android.view.InputDevice
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -18,8 +17,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
  * 곧차례 매장 앱 네이티브 기능
  * 1) Zebra 핸드 스캐너(DataWedge): 스캔 결과를 인텐트로 받아 JS 의 onScan 이벤트로 전달
  *    - 앱 시작 시 DataWedge 에 'Nextcall' 프로필을 만들어 이 앱에 연결하고, 결과를 인텐트(브로드캐스트)로 보내게 설정
- * 2) 문자 보내기: 매장 휴대폰 요금제로 손님에게 문자(SEND_SMS 권한 필요, 권한 요청은 JS 쪽)
- * 3) 스캐너 연결 확인: 블루투스·USB 로 붙은 키보드형 스캐너(HANIS SM530, Zebra DS8178 HID 모드 등) 목록과 연결·끊김 알림
+ * 2) 스캐너 연결 확인: 블루투스·USB 로 붙은 키보드형 스캐너(HANIS SM530, Zebra DS8178 HID 모드 등) 목록과 연결·끊김 알림
  */
 class NextcallNativeModule : Module() {
   private val scanAction = "kr.nextcall.store.SCAN"
@@ -113,19 +111,6 @@ class NextcallNativeModule : Module() {
         action = "com.symbol.datawedge.api.ACTION"
         putExtra("com.symbol.datawedge.api.SET_CONFIG", profile)
       })
-      true
-    }
-
-    /** 문자 보내기: 긴 문자는 나눠서 보냄. 권한은 JS 에서 미리 받아야 함 */
-    AsyncFunction("sendSms") { phone: String, text: String ->
-      val digits = phone.filter { it.isDigit() }
-      if (digits.length < 10) throw IllegalArgumentException("전화번호가 올바르지 않아요")
-      val sms: SmsManager =
-        if (Build.VERSION.SDK_INT >= 31) context.getSystemService(SmsManager::class.java)
-        else @Suppress("DEPRECATION") SmsManager.getDefault()
-      val parts = sms.divideMessage(text)
-      if (parts.size > 1) sms.sendMultipartTextMessage(digits, null, parts, null, null)
-      else sms.sendTextMessage(digits, null, text, null, null)
       true
     }
 
