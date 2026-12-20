@@ -441,3 +441,11 @@ h1, h2, h3, p { margin: 0; }
 .dot.idle { background: #f2b544; }
 .scanner-row.warn { flex-wrap: wrap; }
 .scanner-row.warn .sub { flex-basis: 100%; text-align: left; white-space: normal; padding-left: 16px; }
+
+/* 카메라 QR: 눌러서 초점, 확대·플래시 */
+.cam-wrap { position: relative; width: 100%; max-width: 360px; margin: 0 auto; cursor: crosshair; }
+.focus-ring { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25); pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { .focus-ring { animation: focusPulse 0.9s ease-out; } @keyframes focusPulse { from { transform: scale(1.4); opacity: 0.4; } to { transform: scale(1); opacity: 1; } } }
+.cam-tools { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.cam-zoom { display: flex; align-items: center; gap: 8px; flex: 1 1 200px; max-width: 320px; }
+.cam-zoom input { flex: 1; accent-color: var(--brand); }
