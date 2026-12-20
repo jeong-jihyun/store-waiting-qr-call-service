@@ -7,6 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import { useKeepAwake } from "expo-keep-awake";
 import { WebView as RNWebView, type WebViewMessageEvent } from "react-native-webview";
 import NextcallNative from "./modules/nextcall-native/src/NextcallNativeModule";
+import { Updater } from "./Updater";
 
 const STORE_URL = "https://nextcall-waiting.vercel.app/store";
 const ORIGIN = "https://nextcall-waiting.vercel.app";
@@ -116,6 +117,7 @@ export default function App() {
   return (
     <View style={s.root}>
       <StatusBar style="dark" />
+      <Updater />
       <WebView
         ref={web}
         source={{ uri: STORE_URL }}
